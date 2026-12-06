@@ -1,0 +1,12 @@
+name = "madamis-link-search"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# Allowed browser origins for CORS (comma separated).
+# Change this if your GitHub Pages URL differs.
+[vars]
+ALLOWED_ORIGINS = "https://okazakizk.github.io,https://muse.ai"
+GROQ_MODEL = "openai/gpt-oss-120b"
+
+workers_dev = true
+preview_urls = false

@@ -1,0 +1,1 @@
+{"name":"madamis-link-worker","private":true,"scripts":{"deploy":"wrangler deploy","dev":"wrangler dev","test":"node --test test/lib.test.js"},"type":"module","version":"1.0.0"}

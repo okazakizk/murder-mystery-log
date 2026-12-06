@@ -320,6 +320,60 @@
     transform:rotate(-8deg); box-shadow:inset 0 0 0 2.5px rgba(255,255,255,.28); margin-bottom:9px;
   }
   .spoiler-sealed p{ margin:0 0 12px; font-size:13px; color:var(--ink-2); }
+  /* ---------- リンク一覧・リンク編集 ---------- */
+  .linklist{ display:flex; flex-direction:column; gap:8px; }
+  .linkitem{
+    display:flex; align-items:center; gap:10px; border:1px solid var(--line-strong);
+    background:var(--card-2); padding:10px 13px; text-decoration:none; color:var(--ink); border-radius:8px;
+  }
+  .linkitem:hover{ border-color:var(--gold); }
+  .linkitem .lk-name{ font-weight:700; font-size:14.5px; flex:none; }
+  .linkitem .lk-url{ font-size:12px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0; }
+  .linkitem .lk-arrow{ color:var(--enji-bright); flex:none; font-weight:700; }
+  @media (prefers-color-scheme: dark){ .linkitem .lk-arrow{ color:var(--gold-soft); } }
+  .linkrow{ border:1px solid var(--line); background:var(--card-2); padding:10px 11px; margin-bottom:9px; }
+  .linkrow .lk-head{ display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .linkrow .lk-head .n{ font-size:12px; font-weight:700; color:var(--ink-2); letter-spacing:.08em; }
+  .linkrow .lk-head .spacer{ flex:1; }
+  .linkrow input{
+    width:100%; padding:9px 11px; border:1px solid var(--line-strong); background:var(--input);
+    border-radius:8px; font-size:14.5px; margin-bottom:7px;
+  }
+  .linkrow input:last-child{ margin-bottom:0; }
+  .linklimit{ font-size:13px; color:var(--enji-bright); font-weight:700; margin:6px 0 0; }
+  @media (prefers-color-scheme: dark){ .linklimit{ color:var(--gold-soft); } }
+
+  /* ---------- リンク検索（設定・候補・一括） ---------- */
+  .setlabel{ display:block; font-size:12.5px; font-weight:700; letter-spacing:.08em; color:var(--ink-2); margin-bottom:6px; }
+  .setinput{
+    width:100%; padding:10px 12px; border:1px solid var(--line-strong); background:var(--input);
+    border-radius:8px; font-size:15px; margin-bottom:12px;
+  }
+  .candlist{ display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+  .cand{
+    text-align:left; width:100%; border:1px solid var(--line-strong); background:var(--card-2);
+    padding:10px 13px; border-radius:8px; color:var(--ink); display:block;
+  }
+  .cand:hover{ border-color:var(--gold); }
+  .cand.added{ opacity:.55; }
+  .cand-top{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .cand-site{ font-weight:900; font-size:12.5px; color:var(--enji-bright); letter-spacing:.04em; }
+  @media (prefers-color-scheme: dark){ .cand-site{ color:var(--gold-soft); } }
+  .cand-score{ margin-left:auto; font-size:12.5px; font-weight:900; color:var(--gold); white-space:nowrap; }
+  .cand-title{ display:block; font-size:14.5px; font-weight:700; line-height:1.5; margin-top:3px; word-break:break-word; }
+  .cand-url{ display:block; font-size:12px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:2px; }
+  .cand-reason{ display:block; font-size:12.5px; color:var(--ink-2); line-height:1.6; margin-top:4px; }
+  .search-note{ font-size:13.5px; line-height:1.7; color:var(--ink-2); margin-top:10px; }
+  .search-note.err{ color:var(--danger); }
+  .progress-wrap{ margin-top:12px; }
+  .progress-bar{ height:10px; border:1px solid var(--line-strong); background:var(--input); border-radius:999px; overflow:hidden; }
+  .progress-bar i{ display:block; height:100%; background:var(--enji); width:0%; transition:width .25s ease; }
+  .prop{ border:1px solid var(--line); background:var(--card); padding:12px 13px; margin-bottom:10px; }
+  .prop h4{ margin:0 0 4px; font-size:15.5px; line-height:1.5; font-family:"Shippori Mincho B1", serif; }
+  .prop .cand[aria-pressed="true"]{ border-color:var(--enji); box-shadow:inset 0 0 0 1px var(--enji); }
+  .prop-actions{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .adoptbtn[aria-pressed="true"]{ background:var(--ok); border-color:var(--ok); color:#fff; }
+
   .sheet-actions{ display:flex; gap:9px; flex-wrap:wrap; margin-top:18px; }
   .sheet-actions .spacer{ flex:1; }
 
@@ -451,10 +505,10 @@
     <div class="empty hidden" id="emptyState">
       <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M14 78c10-3 14-12 13-24-8 1-14-3-16-10C9 52 10 68 14 78Z"/><path d="M82 78c-10-3-14-12-13-24 8 1 14-3 16-10 2 8 1 24-3 34Z"/><ellipse cx="48" cy="40" rx="21" ry="24"/><circle cx="41" cy="36" r="3" fill="currentColor"/><circle cx="55" cy="36" r="3" fill="currentColor"/><path d="M40 52c3 3 13 3 16 0" stroke-linecap="round"/><path d="M27 20c6-6 14-9 21-9s15 3 21 9" stroke-linecap="round"/></svg>
       <h3 id="emptyTitle">まだファイルがありません</h3>
-      <p id="emptyText">最初の1本を記録するか、前のアプリから書き出したJSONファイルを読み込むと、ここに事件ファイルが並びます。</p>
+      <p id="emptyText">最初の1本を記録するか、保存しておいたバックアップを読み込むと、ここに事件ファイルが並びます。</p>
       <div class="row">
         <button class="btn primary" id="emptyAddBtn">記録を追加</button>
-        <button class="btn" id="emptyImportBtn">JSONを読み込む</button>
+        <button class="btn" id="emptyImportBtn">バックアップを読み込む</button>
       </div>
     </div>
   </section>
@@ -462,21 +516,21 @@
   <!-- データパネル -->
   <section class="panel hidden" id="panel-data">
     <div class="datasec">
-      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v10m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></svg>ファイルに書き出す（バックアップ・引き継ぎ）</h3>
-      <p>今この端末に保存されている全記録を、JSONファイルとして保存します。機種変更のときや、別の端末へ移すときは、このファイルを新しい端末で読み込んでください。</p>
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v10m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></svg>バックアップを保存する</h3>
+      <p>今この端末に保存されている全記録を、1つのファイルにまとめて保存します。万一のときの控えや、機種変更・別の端末への引っ越しに使えます。移すときは、新しい端末で下の「バックアップから復元する」からこのファイルを読み込んでください。</p>
       <div class="row">
-        <button class="btn primary" id="exportBtn">JSONを書き出す</button>
+        <button class="btn primary" id="exportBtn">バックアップを保存</button>
         <span id="exportMeta" style="font-size:13px;color:var(--ink-2)"></span>
       </div>
     </div>
 
     <div class="datasec">
-      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 13V3m0 0 4 4m-4-4L8 7"/><path d="M4 17v3h16v-3"/></svg>ファイルから読み込む</h3>
-      <p>書き出したJSONファイル（形式：madamis-records）を選ぶと、中身を確認してから取り込めます。既にある記録と「タイトル＋プレイ日」が一致するものは、重複として分かるように表示します。</p>
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 13V3m0 0 4 4m-4-4L8 7"/><path d="M4 17v3h16v-3"/></svg>バックアップから復元する</h3>
+      <p>このアプリで保存したバックアップファイルを選ぶと、中身を確認してから読み込めます。前に保存した古いバックアップもそのまま読み込めます。すでに同じ記録（タイトルとプレイ日が同じもの）がある場合は、重複として分かるように表示します。</p>
       <div class="row">
         <label class="filelabel">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/></svg>
-          JSONファイルを選ぶ
+          バックアップファイルを選ぶ
           <input type="file" id="importFile" accept=".json,application/json" />
         </label>
       </div>
@@ -484,19 +538,52 @@
     </div>
 
     <div class="datasec">
-      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 5h14M5 10h14M5 15h9M5 20h9"/></svg>テキスト一括取り込み</h3>
-      <p>1行に1件、「タイトル」と「日付」を書いて貼り付けてください。日付は 2025/12/13・2025-12-13・2025年12月13日 のいずれでも読み取ります。日付が読み取れない行は取り込まず、下に理由つきで報告します。取り込んだ記録は「記録（プレイ済み）」に入ります。</p>
-      <textarea id="bulkText" placeholder="例：&#10;霧に消えた肖像 2025/12/13&#10;2025-11-02 深海のラブレター&#10;星降る夜の殺人事件　2026年1月18日" aria-label="一括取り込み用テキスト"></textarea>
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 5h14M5 10h14M5 15h9M5 20h9"/></svg>一覧のテキストからまとめて追加</h3>
+      <p>遊んだ作品の一覧を、1行に1件「タイトル」と「日付」で書いて貼り付けてください。日付は 2025/12/13・2025-12-13・2025年12月13日 のいずれでも読み取ります。日付が読み取れない行は追加せず、下に理由つきでお知らせします。追加した記録は「記録（プレイ済み）」に入ります。</p>
+      <textarea id="bulkText" placeholder="例：&#10;霧に消えた肖像 2025/12/13&#10;2025-11-02 深海のラブレター&#10;星降る夜の殺人事件　2026年1月18日" aria-label="まとめて追加するテキスト"></textarea>
       <div class="row" style="margin-top:11px">
-        <button class="btn primary" id="bulkBtn">取り込む</button>
+        <button class="btn primary" id="bulkBtn">まとめて追加する</button>
         <button class="btn ghost small" id="bulkClearBtn">テキストを消す</button>
       </div>
       <div class="import-report" id="bulkReport" aria-live="polite"></div>
     </div>
 
+    <div class="datasec">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>リンク検索の設定</h3>
+      <p>作品ページのリンクをインターネットで探すための設定です。リンク検索の窓口のアドレスと合言葉を入力して保存してください。入力した内容はこの端末の中にだけ保存されます。設定するまでは「リンクを探す」機能は使えません。</p>
+      <label class="setlabel" for="setWorkerUrl">窓口のアドレス</label>
+      <input class="setinput" type="url" id="setWorkerUrl" placeholder="https://…" inputmode="url" autocomplete="off" />
+      <label class="setlabel" for="setToken">合言葉</label>
+      <input class="setinput" type="text" id="setToken" placeholder="合言葉を入力" autocomplete="off" />
+      <div class="row">
+        <button class="btn primary" id="saveSettingsBtn">設定を保存する</button>
+        <span id="settingsStatus" style="font-size:13px;color:var(--ink-2)"></span>
+      </div>
+    </div>
+
+    <div class="datasec">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/><path d="M8 11h6M11 8v6"/></svg>リンクをまとめて探す</h3>
+      <p>リンクがまだ付いていない記録について、作品ページの候補をまとめて探します。探した候補は一覧で確認してから反映するので、勝手に書き換わることはありません。1件ずつ順番に探すため、件数が多いと時間がかかります。</p>
+      <label class="checkline">
+        <input type="checkbox" id="bulkIncludeLinked" />
+        <span>すでにリンクがある記録も探し直す</span>
+      </label>
+      <div class="row">
+        <button class="btn primary" id="bulkRunBtn">候補を探す</button>
+        <span id="bulkTargetCount" style="font-size:13.5px;color:var(--ink-2)"></span>
+      </div>
+      <p class="search-note hidden" id="bulkNeedSettings">使うには、先に上の「リンク検索の設定」で窓口のアドレスと合言葉を保存してください。</p>
+      <div class="progress-wrap hidden" id="bulkProgress">
+        <div class="progress-bar"><i id="bulkProgressBar"></i></div>
+        <p class="search-note" id="bulkProgressText" aria-live="polite"></p>
+        <button class="btn danger small" id="bulkStopBtn">途中で止める</button>
+      </div>
+      <div id="bulkResults"></div>
+    </div>
+
     <div class="datasec" style="border-color:var(--danger)">
       <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg>すべての記録を消す</h3>
-      <p>この端末に保存された記録をすべて削除します。消す前にJSONへ書き出しておくと、あとから復元できます。</p>
+      <p>この端末に保存された記録をすべて削除します。消す前にバックアップを保存しておくと、あとから復元できます。</p>
       <button class="btn danger" id="wipeBtn">全件削除する</button>
     </div>
   </section>
@@ -517,7 +604,7 @@
     <div class="detail-card" id="detailBody"></div>
   </section>
 
-  <p class="foot-note" id="footNote">記録はこの端末の中だけに保存されます。ブラウザのデータを消すと記録も消えるため、ときどき「データ」タブからJSONに書き出して保管してください。</p>
+  <p class="foot-note" id="footNote">記録はこの端末の中だけに保存されます。ブラウザのデータを消すと記録も消えるため、ときどき「データ」タブからバックアップを保存して保管してください。</p>
 </div>
 
 <!-- 編集フォームシート -->
@@ -592,9 +679,21 @@
         </div>
       </div>
       <div class="field">
-        <label for="fUrl">商品ページURL</label>
-        <input type="url" id="fUrl" placeholder="https://…" inputmode="url" autocomplete="off" />
-        <p class="hint">BOOTHやUZUなど、作品ページのURLを貼っておくと詳細から開けます。</p>
+        <label>作品ページへのリンク（最大5件まで）</label>
+        <div id="linkRows"></div>
+        <button type="button" class="btn small" id="addLinkBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          リンクを追加
+        </button>
+        <p class="linklimit hidden" id="linkLimitNote">リンクは5件までです。これ以上は追加できません。</p>
+        <p class="hint">BOOTHやUZUなど、作品ページへのリンクを貼っておくと、詳細画面から開けます。表示名は空欄でも大丈夫です（サイト名で表示されます）。</p>
+        <div style="margin-top:10px">
+          <button type="button" class="btn small" id="formFindBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+            リンクを探す
+          </button>
+          <div id="formCandArea"></div>
+        </div>
       </div>
       <div class="field">
         <label for="fImp">感想</label>
@@ -625,12 +724,12 @@
     <div class="dup-list" id="dupList"></div>
     <label class="checkline">
       <input type="checkbox" id="skipDupCheck" checked />
-      <span>重複する記録（タイトル＋プレイ日が一致）は取り込まない</span>
+      <span>重複する記録（タイトルとプレイ日が同じもの）は読み込まない</span>
     </label>
     <div class="sheet-actions">
       <button class="btn ghost" data-close="import">やめる</button>
       <span class="spacer"></span>
-      <button class="btn primary" id="importConfirmBtn">この内容で取り込む</button>
+      <button class="btn primary" id="importConfirmBtn">この内容で読み込む</button>
     </div>
   </div>
 </div>
@@ -667,6 +766,7 @@ var spoilerOpen = false;
 var pendingImport = null;      // {records:[...], dups:Set of index}
 var confirmAction = null;
 var formState = { status:"played", category:"madamis", role:"", rating:0 };
+var formLinks = [];            // 編集中のリンク [{url, label}]（最大5件）
 
 /* ---------- 保存・読込 ---------- */
 function load(){
@@ -684,6 +784,33 @@ function uid(){
   return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,9);
 }
 function s(v){ return (v === null || v === undefined) ? "" : String(v); }
+/* リンク形式v2：links配列（最大5件）。旧形式の productUrl があれば1件目として移行する */
+function normalizeLinks(r){
+  var out = [];
+  function push(url, label){
+    url = s(url).trim();
+    if(!url || out.length >= 5) return;
+    for(var i=0;i<out.length;i++) if(out[i].url === url) return;
+    out.push({ url:url, label:s(label).trim() });
+  }
+  if(r && Array.isArray(r.links)){
+    r.links.forEach(function(l){
+      if(l && typeof l === "object") push(l.url, l.label);
+      else push(l, "");
+    });
+  }
+  if(!out.length && r && r.productUrl) push(r.productUrl, "");
+  return out;
+}
+function siteName(url){
+  var m = /^https?:\/\/([^\/:?#]+)/i.exec(s(url));
+  if(!m) return "リンク";
+  var host = m[1].replace(/^www\./i, "").toLowerCase();
+  var known = { "booth.pm":"BOOTH", "uzu-app.com":"UZU", "amazon.co.jp":"Amazon", "yodobashi.com":"ヨドバシ.com", "talto.cc":"タルト", "ccfolia.com":"ココフォリア" };
+  if(known[host]) return known[host];
+  for(var k in known){ if(host.slice(-(k.length+1)) === "." + k) return known[k]; }
+  return host;
+}
 function normalize(r){
   r = r || {};
   var rating = parseInt(r.rating, 10);
@@ -705,10 +832,84 @@ function normalize(r){
     genre: s(r.genre),
     playerCount: s(r.playerCount),
     playTime: s(r.playTime),
-    productUrl: s(r.productUrl),
+    links: normalizeLinks(r),
     status: status,
     createdAt: s(r.createdAt) || new Date().toISOString()
   };
+}
+
+/* ---------- リンク検索の設定（端末内に保存） ---------- */
+var SETTINGS_KEY = "madamis-records:settings";
+var settings = { workerUrl:"", token:"" };
+function loadSettings(){
+  try{
+    var raw = localStorage.getItem(SETTINGS_KEY);
+    if(raw){ var o = JSON.parse(raw); if(o){ settings.workerUrl = s(o.workerUrl); settings.token = s(o.token); } }
+  }catch(e){}
+}
+function saveSettingsToStore(){
+  try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
+  catch(e){ toast("設定を保存できませんでした（端末の空き容量をご確認ください）"); }
+}
+function isConfigured(){ return !!(settings.workerUrl.trim() && settings.token.trim()); }
+function searchEndpoint(){
+  var u = settings.workerUrl.trim().replace(/\/+$/, "");
+  return /\/search$/i.test(u) ? u : u + "/search";
+}
+/* 窓口へタイトルだけを送り、候補（最大5件）を返す。失敗時は理由が分かる文言で reject する */
+function searchLinks(title){
+  return new Promise(function(resolve, reject){
+    if(!isConfigured()){
+      reject(new Error("リンク検索の設定がまだです。「データ」タブの「リンク検索の設定」で、窓口のアドレスと合言葉を保存してください。"));
+      return;
+    }
+    fetch(searchEndpoint(), {
+      method: "POST",
+      headers: { "Content-Type":"application/json", "X-App-Token": settings.token.trim() },
+      body: JSON.stringify({ title: title })
+    }).then(function(res){
+      if(res.status === 401) throw new Error("合言葉が違うようです。「データ」タブの設定を確認してください。");
+      if(!res.ok) throw new Error("窓口からエラーが返りました（" + res.status + "）。時間をおいてもう一度お試しください。");
+      return res.json();
+    }).then(function(data){
+      var cands = (data && Array.isArray(data.candidates)) ? data.candidates : [];
+      cands = cands.filter(function(c){ return c && s(c.url).trim(); }).slice(0, 5).map(function(c){
+        var sc = (typeof c.score === "number" && isFinite(c.score)) ? c.score : null;
+        return { url: s(c.url).trim(), pageTitle: s(c.pageTitle), site: s(c.site) || siteName(c.url), score: sc, reason: s(c.reason) };
+      });
+      resolve(cands);
+    }).catch(function(err){
+      if(err && err.message && /^(合言葉|窓口)/.test(err.message)) reject(err);
+      else reject(new Error("通信できませんでした。電波の状態と、窓口のアドレスが正しいかを確認してください。"));
+    });
+  });
+}
+function candInner(c){
+  return '<span class="cand-top"><span class="cand-site">' + esc(c.site || siteName(c.url)) + '</span>'
+    + (c.score !== null ? '<span class="cand-score">おすすめ度 ' + c.score + '</span>' : '')
+    + '</span>'
+    + '<span class="cand-title">' + esc(c.pageTitle || c.url) + '</span>'
+    + '<span class="cand-url">' + esc(c.url) + '</span>'
+    + (c.reason ? '<span class="cand-reason">' + esc(c.reason) + '</span>' : '');
+}
+/* 候補を探して area に一覧表示する。候補タップで onPick(候補, ボタン要素) を呼ぶ */
+function runCandidateSearch(title, area, onPick){
+  area.innerHTML = '<p class="search-note">リンクを探しています…</p>';
+  searchLinks(title).then(function(cands){
+    if(!cands.length){
+      area.innerHTML = '<p class="search-note">候補は見つかりませんでした。タイトルを確認するか、リンクを手入力で追加してください。</p>';
+      return;
+    }
+    area.innerHTML = '<p class="search-note">候補が ' + cands.length + ' 件見つかりました。タップするとリンクに追加されます。</p>'
+      + '<div class="candlist">' + cands.map(function(c, i){
+          return '<button type="button" class="cand" data-cand="' + i + '">' + candInner(c) + '</button>';
+        }).join("") + '</div>';
+    Array.prototype.forEach.call(area.querySelectorAll("[data-cand]"), function(b){
+      b.addEventListener("click", function(){ onPick(cands[parseInt(b.getAttribute("data-cand"), 10)], b); });
+    });
+  }).catch(function(err){
+    area.innerHTML = '<p class="search-note err">' + esc(err.message) + '</p>';
+  });
 }
 
 /* ---------- ユーティリティ ---------- */
@@ -809,7 +1010,7 @@ function renderList(){
       document.getElementById("emptyTitle").textContent = view==="want" ? "「遊びたい」はまだ空です" : "まだファイルがありません";
       document.getElementById("emptyText").textContent = view==="want"
         ? "気になる作品を「遊びたい」に挟んでおくと、次に遊ぶシナリオを選ぶときに役立ちます。"
-        : "最初の1本を記録するか、前のアプリから書き出したJSONファイルを読み込むと、ここに事件ファイルが並びます。";
+        : "最初の1本を記録するか、保存しておいたバックアップを読み込むと、ここに事件ファイルが並びます。";
       document.getElementById("emptyAddBtn").textContent = view==="want" ? "遊びたい作品を追加" : "記録を追加";
     }else{
       document.getElementById("emptyTitle").textContent = "条件に合う記録がありません";
@@ -828,7 +1029,7 @@ function renderList(){
     if(r.genre) foot += '<span class="tag">' + esc(r.genre) + '</span>';
     if(r.playerCount) foot += '<span class="tag">' + esc(r.playerCount) + '</span>';
     if(r.playTime) foot += '<span class="tag">' + esc(r.playTime) + '</span>';
-    if(r.productUrl) foot += '<span class="tag link">商品ページあり</span>';
+    if(r.links && r.links.length) foot += '<span class="tag link">' + (r.links.length > 1 ? 'リンク ' + r.links.length + '件' : '商品ページあり') + '</span>';
     return '<button type="button" class="card" data-open="' + r.id + '">'
       + '<span class="card-top">' + catBadge(r.category)
       + '<span class="card-date">' + esc(fmtDate(r.playedDate)) + '</span></span>'
@@ -859,6 +1060,7 @@ function setView(v){
   document.getElementById("viewTabs").classList.remove("hidden");
   document.getElementById("footNote").classList.remove("hidden");
   document.getElementById("addBtnLabel").textContent = v==="want" ? "遊びたい作品を追加" : "記録を追加";
+  if(v === "data") updateBulkTarget();
   renderList();
 }
 Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
@@ -926,21 +1128,55 @@ function renderDetailPage(r){
   }
   var moveBtn = r.status==="want"
     ? '<button type="button" class="btn gold" id="detailMoveBtn">プレイ済みに移動</button>' : "";
-  var urlBtn = r.productUrl
-    ? '<a class="btn" href="' + esc(r.productUrl) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">商品ページを開く ↗</a>' : "";
+  var configured = isConfigured();
+  var linksHtml = '<div class="detail-note"><div class="k">作品ページへのリンク</div>';
+  if(r.links && r.links.length){
+    linksHtml += '<div class="linklist">'
+      + r.links.map(function(l){
+          var name = l.label || siteName(l.url);
+          return '<a class="linkitem" href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer">'
+            + '<span class="lk-name">' + esc(name) + '</span>'
+            + '<span class="lk-url">' + esc(l.url) + '</span>'
+            + '<span class="lk-arrow" aria-hidden="true">↗</span></a>';
+        }).join("")
+      + '</div>';
+  }else{
+    linksHtml += '<p style="margin:0;font-size:13.5px;color:var(--ink-2);line-height:1.7">まだリンクが登録されていません。</p>';
+  }
+  linksHtml += '<div style="margin-top:10px">'
+    + '<button type="button" class="btn small" id="detailFindBtn"' + (configured ? '' : ' disabled') + '>'
+    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>'
+    + 'リンクを探す</button>'
+    + (configured ? '' : '<p class="search-note">使うには「データ」タブの「リンク検索の設定」で、窓口のアドレスと合言葉を保存してください。</p>')
+    + '</div><div id="detailCandArea"></div></div>';
   document.getElementById("detailBody").innerHTML =
     '<h2 class="detail-title">' + esc(r.title) + '</h2>'
     + '<div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">' + catBadge(r.category)
     + (r.status==="played" ? '<span class="stars">' + starsHTML(r.rating) + '</span>' : '<span class="tag">遊びたいリスト</span>')
     + '</div>'
     + '<div class="detail-grid">' + rows + '</div>'
+    + linksHtml
     + (r.impressions ? '<div class="detail-note"><div class="k">感想</div><div class="body">' + esc(r.impressions) + '</div></div>' : '')
     + spoiler
-    + '<div class="sheet-actions">' + urlBtn + moveBtn
+    + '<div class="sheet-actions">' + moveBtn
     + '<span class="spacer"></span>'
     + '<button type="button" class="btn danger" id="detailDeleteBtn">この記録を削除</button></div>';
   var un = document.getElementById("unsealBtn");
   if(un) un.addEventListener("click", function(){ spoilerOpen = true; renderDetailPage(r); });
+  var fb = document.getElementById("detailFindBtn");
+  if(fb) fb.addEventListener("click", function(){
+    var area = document.getElementById("detailCandArea");
+    runCandidateSearch(r.title, area, function(c){
+      var rec = byId(detailId); if(!rec) return;
+      for(var i=0;i<rec.links.length;i++){
+        if(rec.links[i].url === c.url){ toast("そのリンクはすでに登録されています"); return; }
+      }
+      if(rec.links.length >= 5){ toast("リンクは5件までです。これ以上は追加できません"); return; }
+      rec.links.push({ url: c.url, label: c.site || "" });
+      save(); renderSummary(); renderDetailPage(rec);
+      toast("リンクを追加しました");
+    });
+  });
   document.getElementById("detailDeleteBtn").addEventListener("click", function(){
     askConfirm("「" + r.title + "」の記録を削除しますか？この操作は取り消せません。", function(){
       records = records.filter(function(x){ return x.id !== r.id; });
@@ -993,6 +1229,57 @@ bindSeg("fStatusSeg", "status");
 bindSeg("fCatSeg", "category");
 bindSeg("fRoleSeg", "role");
 
+/* ---------- リンク編集（1記録あたり最大5件） ---------- */
+function renderLinkRows(){
+  var box = document.getElementById("linkRows");
+  box.innerHTML = formLinks.map(function(l, i){
+    return '<div class="linkrow">'
+      + '<div class="lk-head"><span class="n">リンク ' + (i+1) + '</span><span class="spacer"></span>'
+      + '<button type="button" class="btn danger small" data-dellink="' + i + '">削除</button></div>'
+      + '<input type="url" data-lkurl="' + i + '" placeholder="https://…" value="' + esc(l.url) + '" inputmode="url" autocomplete="off" aria-label="リンクのアドレス" />'
+      + '<input type="text" data-lklabel="' + i + '" placeholder="表示名（任意）例：BOOTH" value="' + esc(l.label) + '" autocomplete="off" aria-label="リンクの表示名" />'
+      + '</div>';
+  }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll("[data-lkurl]"), function(inp){
+    inp.addEventListener("input", function(){ formLinks[parseInt(inp.getAttribute("data-lkurl"), 10)].url = inp.value; });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll("[data-lklabel]"), function(inp){
+    inp.addEventListener("input", function(){ formLinks[parseInt(inp.getAttribute("data-lklabel"), 10)].label = inp.value; });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll("[data-dellink]"), function(b){
+    b.addEventListener("click", function(){
+      formLinks.splice(parseInt(b.getAttribute("data-dellink"), 10), 1);
+      renderLinkRows();
+    });
+  });
+  var full = formLinks.length >= 5;
+  document.getElementById("addLinkBtn").disabled = full;
+  document.getElementById("linkLimitNote").classList.toggle("hidden", !full);
+}
+document.getElementById("addLinkBtn").addEventListener("click", function(){
+  if(formLinks.length >= 5) return;
+  formLinks.push({ url:"", label:"" });
+  renderLinkRows();
+  var inputs = document.querySelectorAll("#linkRows [data-lkurl]");
+  if(inputs.length) inputs[inputs.length - 1].focus();
+});
+document.getElementById("formFindBtn").addEventListener("click", function(){
+  var area = document.getElementById("formCandArea");
+  var title = document.getElementById("fTitle").value.trim();
+  if(!title){ toast("まずタイトルを入力してください"); document.getElementById("fTitle").focus(); return; }
+  runCandidateSearch(title, area, function(c, btn){
+    for(var i=0;i<formLinks.length;i++){
+      if(formLinks[i].url.trim() === c.url){ toast("そのリンクはすでに登録されています"); return; }
+    }
+    if(formLinks.length >= 5){ toast("リンクは5件までです。これ以上は追加できません"); return; }
+    formLinks.push({ url: c.url, label: c.site || "" });
+    renderLinkRows();
+    btn.classList.add("added");
+    btn.innerHTML = candInner(c) + '<span class="cand-reason" style="font-weight:700;color:var(--ok)">追加しました（保存すると確定します）</span>';
+    toast("リンクに追加しました");
+  });
+});
+
 function openForm(r){
   editingId = r ? r.id : null;
   formState = r
@@ -1010,7 +1297,10 @@ function openForm(r){
   document.getElementById("fMembers").value = r ? r.members : "";
   document.getElementById("fCount").value = r ? r.playerCount : "";
   document.getElementById("fTime").value = r ? r.playTime : "";
-  document.getElementById("fUrl").value = r ? r.productUrl : "";
+  formLinks = r ? r.links.map(function(l){ return { url:l.url, label:l.label }; }) : [];
+  renderLinkRows();
+  document.getElementById("formCandArea").innerHTML = "";
+  document.getElementById("formFindBtn").disabled = !isConfigured();
   document.getElementById("fImp").value = r ? r.impressions : "";
   document.getElementById("fSpoiler").value = r ? r.spoilerImpressions : "";
   openOverlay("formOverlay");
@@ -1020,8 +1310,13 @@ document.getElementById("recordForm").addEventListener("submit", function(ev){
   ev.preventDefault();
   var title = document.getElementById("fTitle").value.trim();
   if(!title){ toast("タイトルを入力してください"); document.getElementById("fTitle").focus(); return; }
-  var url = document.getElementById("fUrl").value.trim();
-  if(url && !/^https?:\/\//i.test(url)){ toast("商品ページURLは https:// から始まる形で入力してください"); return; }
+  var links = [];
+  for(var li = 0; li < formLinks.length; li++){
+    var lu = formLinks[li].url.trim();
+    if(!lu) continue;
+    if(!/^https?:\/\//i.test(lu)){ toast("リンクのアドレスは https:// から始まる形で入力してください"); return; }
+    links.push({ url: lu, label: formLinks[li].label.trim() });
+  }
   var data = {
     title: title,
     playedDate: document.getElementById("fDate").value || "",
@@ -1034,7 +1329,7 @@ document.getElementById("recordForm").addEventListener("submit", function(ev){
     members: document.getElementById("fMembers").value.trim(),
     playerCount: document.getElementById("fCount").value.trim(),
     playTime: document.getElementById("fTime").value.trim(),
-    productUrl: url,
+    links: links,
     impressions: document.getElementById("fImp").value,
     spoilerImpressions: document.getElementById("fSpoiler").value
   };
@@ -1095,7 +1390,7 @@ document.getElementById("confirmOkBtn").addEventListener("click", function(){
   if(confirmAction){ var a = confirmAction; confirmAction = null; a(); }
 });
 
-/* ---------- JSON書き出し ---------- */
+/* ---------- バックアップ保存（ファイル形式は従来どおり） ---------- */
 function download(name, text, type){
   var blob = new Blob([text], { type: type || "application/json;charset=utf-8" });
   var url = URL.createObjectURL(blob);
@@ -1107,37 +1402,37 @@ function download(name, text, type){
 document.getElementById("exportBtn").addEventListener("click", function(){
   var out = {
     app: "madamis-records",
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     records: records.map(function(r){
       return {
         title:r.title, playedDate:r.playedDate, category:r.category, characterName:r.characterName,
         role:r.role, rating:r.rating, impressions:r.impressions, spoilerImpressions:r.spoilerImpressions,
         members:r.members, genre:r.genre, playerCount:r.playerCount, playTime:r.playTime,
-        productUrl:r.productUrl, status:r.status
+        links:r.links, status:r.status
       };
     })
   };
   var d = new Date();
   var pad = function(n){ return (n<10?"0":"") + n; };
   download("madamis-records-" + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + ".json", JSON.stringify(out, null, 2));
-  toast(records.length + "件をJSONに書き出しました");
+  toast(records.length + "件のバックアップを保存しました");
 });
 
-/* ---------- JSON読み込み ---------- */
+/* ---------- バックアップから復元（旧形式・新形式の両対応） ---------- */
 function handleImportFile(file){
   if(!file) return;
   var reader = new FileReader();
   reader.onload = function(){
     var data;
     try{ data = JSON.parse(String(reader.result)); }
-    catch(e){ showImportError("ファイルを読み取れませんでした（JSON形式ではないようです）"); return; }
+    catch(e){ showImportError("ファイルを読み取れませんでした（壊れているか、このアプリのファイルではないようです）"); return; }
     var arr = null;
     if(data && data.app === "madamis-records" && Array.isArray(data.records)) arr = data.records;
     else if(Array.isArray(data)) arr = data;
-    if(!arr){ showImportError("対応していないファイル形式です。「madamis-records」形式のJSONを選んでください"); return; }
+    if(!arr){ showImportError("このアプリで保存したバックアップファイルではないようです。別のファイルを選んでください"); return; }
     var incoming = arr.map(normalize).filter(function(r){ return r.title; });
-    if(!incoming.length){ showImportError("取り込める記録がファイル内にありませんでした"); return; }
+    if(!incoming.length){ showImportError("読み込める記録がファイル内にありませんでした"); return; }
     var existingKeys = {};
     records.forEach(function(r){ existingKeys[dupKey(r)] = true; });
     var seenInFile = {};
@@ -1186,12 +1481,12 @@ document.getElementById("importConfirmBtn").addEventListener("click", function()
   pendingImport = null;
   save(); closeOverlay("importOverlay"); renderAll();
   document.getElementById("importReport").innerHTML =
-    '<span class="ok">' + added + '件を取り込みました。</span>'
-    + (skipped ? ' 重複 ' + skipped + '件は取り込みませんでした。' : '');
-  toast(added + "件を取り込みました");
+    '<span class="ok">' + added + '件を読み込みました。</span>'
+    + (skipped ? ' 重複 ' + skipped + '件は読み込みませんでした。' : '');
+  toast(added + "件を読み込みました");
 });
 
-/* ---------- テキスト一括取り込み ---------- */
+/* ---------- テキストからまとめて追加 ---------- */
 function parseBulkLine(line){
   // 日付パターンを探す：YYYY/MM/DD, YYYY-MM-DD, YYYY年M月D日
   var patterns = [
@@ -1217,7 +1512,7 @@ document.getElementById("bulkBtn").addEventListener("click", function(){
   var text = document.getElementById("bulkText").value;
   var lines = text.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(function(x){ return x; });
   var report = document.getElementById("bulkReport");
-  if(!lines.length){ report.innerHTML = '<span class="skip">取り込むテキストが入力されていません。</span>'; return; }
+  if(!lines.length){ report.innerHTML = '<span class="skip">追加するテキストが入力されていません。</span>'; return; }
   var added = [], skipped = [];
   lines.forEach(function(line){
     var p = parseBulkLine(line);
@@ -1229,13 +1524,13 @@ document.getElementById("bulkBtn").addEventListener("click", function(){
   if(added.length) save();
   renderAll();
   var html = "";
-  if(added.length) html += '<span class="ok">' + added.length + '件を取り込みました。</span> ';
+  if(added.length) html += '<span class="ok">' + added.length + '件を追加しました。</span> ';
   if(skipped.length){
-    html += '<span class="skip">' + skipped.length + '件は取り込めませんでした：</span><ul>'
+    html += '<span class="skip">' + skipped.length + '件は追加できませんでした：</span><ul>'
       + skipped.map(function(sx){ return '<li>「' + esc(sx.line) + '」— ' + esc(sx.reason) + '</li>'; }).join("") + '</ul>';
   }
   report.innerHTML = html;
-  if(added.length){ document.getElementById("bulkText").value = ""; toast(added.length + "件を取り込みました"); }
+  if(added.length){ document.getElementById("bulkText").value = ""; toast(added.length + "件を追加しました"); }
 });
 document.getElementById("bulkClearBtn").addEventListener("click", function(){
   document.getElementById("bulkText").value = "";
@@ -1245,13 +1540,158 @@ document.getElementById("bulkClearBtn").addEventListener("click", function(){
 /* ---------- 全削除 ---------- */
 document.getElementById("wipeBtn").addEventListener("click", function(){
   if(!records.length){ toast("記録がありません"); return; }
-  askConfirm("この端末に保存された全" + records.length + "件の記録を削除しますか？先にJSONへ書き出していない場合、元に戻せません。", function(){
+  askConfirm("この端末に保存された全" + records.length + "件の記録を削除しますか？先にバックアップを保存していない場合、元に戻せません。", function(){
     records = []; save(); renderAll(); toast("すべての記録を削除しました");
   });
 });
 
+/* ---------- リンク検索の設定UI ---------- */
+function refreshSettingsUI(){
+  var ok = isConfigured();
+  document.getElementById("settingsStatus").textContent = ok
+    ? "設定済みです。「リンクを探す」が使えます。"
+    : "未設定です。入力して保存すると「リンクを探す」が使えるようになります。";
+  document.getElementById("bulkNeedSettings").classList.toggle("hidden", ok);
+  updateBulkTarget();
+}
+document.getElementById("saveSettingsBtn").addEventListener("click", function(){
+  settings.workerUrl = document.getElementById("setWorkerUrl").value.trim();
+  settings.token = document.getElementById("setToken").value.trim();
+  saveSettingsToStore();
+  refreshSettingsUI();
+  toast(isConfigured() ? "リンク検索の設定を保存しました" : "窓口のアドレスと合言葉の両方を入力してください");
+});
+
+/* ---------- リンクの一括検索 ---------- */
+var bulkProposals = [];   // {recordId, title, candidates, sel, adopt}
+var bulkFailures = [];    // {title, reason}
+var bulkRunning = false;
+var bulkStop = false;
+function bulkTargets(){
+  var inc = document.getElementById("bulkIncludeLinked").checked;
+  return records.filter(function(r){ return inc || !(r.links && r.links.length); });
+}
+function updateBulkTarget(){
+  var n = bulkTargets().length;
+  document.getElementById("bulkTargetCount").textContent = "対象は " + n + " 件です";
+  document.getElementById("bulkRunBtn").disabled = bulkRunning || !isConfigured() || n === 0;
+}
+document.getElementById("bulkIncludeLinked").addEventListener("change", updateBulkTarget);
+document.getElementById("bulkStopBtn").addEventListener("click", function(){ bulkStop = true; });
+document.getElementById("bulkRunBtn").addEventListener("click", function(){
+  if(bulkRunning || !isConfigured()) return;
+  var targets = bulkTargets();
+  if(!targets.length) return;
+  bulkRunning = true; bulkStop = false; bulkProposals = []; bulkFailures = [];
+  document.getElementById("bulkResults").innerHTML = "";
+  document.getElementById("bulkProgress").classList.remove("hidden");
+  document.getElementById("bulkProgressBar").style.width = "0%";
+  updateBulkTarget();
+  var i = 0;
+  function step(){
+    if(bulkStop || i >= targets.length){ finishBulkSearch(); return; }
+    var r = targets[i];
+    document.getElementById("bulkProgressText").textContent = (i + 1) + " / " + targets.length + " 件目：「" + r.title + "」を探しています…";
+    document.getElementById("bulkProgressBar").style.width = Math.round((i / targets.length) * 100) + "%";
+    searchLinks(r.title).then(function(cands){
+      if(cands.length) bulkProposals.push({ recordId: r.id, title: r.title, candidates: cands, sel: 0, adopt: false });
+    }).catch(function(err){
+      bulkFailures.push({ title: r.title, reason: err.message });
+    }).then(function(){ i++; step(); });
+  }
+  step();
+});
+function finishBulkSearch(){
+  bulkRunning = false;
+  document.getElementById("bulkProgress").classList.add("hidden");
+  updateBulkTarget();
+  renderBulkResults(bulkStop ? "途中で止めました。ここまでに見つかった結果を表示します。" : "検索が終わりました。");
+}
+function renderBulkResults(note){
+  var box = document.getElementById("bulkResults");
+  if(!bulkProposals.length){
+    var h = '<p class="search-note">' + esc(note) + " 候補が見つかった記録はありませんでした。</p>";
+    if(bulkFailures.length){
+      h += '<p class="search-note err">探せなかった記録：'
+        + bulkFailures.map(function(f){ return "「" + esc(f.title) + "」（" + esc(f.reason) + "）"; }).join("、") + "</p>";
+    }
+    box.innerHTML = h;
+    return;
+  }
+  var html = '<p class="search-note">' + esc(note) + " 候補が見つかったのは " + bulkProposals.length
+    + ' 件です。記録ごとに候補を選び、「採用する」を押したものだけが最後に反映されます。</p>';
+  html += bulkProposals.map(function(p, pi){
+    var cands = p.candidates.map(function(c, ci){
+      return '<button type="button" class="cand" data-prop="' + pi + '" data-cand="' + ci + '" aria-pressed="' + (p.sel === ci ? "true" : "false") + '">' + candInner(c) + '</button>';
+    }).join("");
+    return '<div class="prop"><h4>' + esc(p.title) + '</h4><div class="candlist">' + cands + '</div>'
+      + '<div class="prop-actions"><button type="button" class="btn small adoptbtn" data-adopt="' + pi + '" aria-pressed="' + (p.adopt ? "true" : "false") + '">'
+      + (p.adopt ? "採用する（選択中）" : "採用する") + '</button></div></div>';
+  }).join("");
+  if(bulkFailures.length){
+    html += '<p class="search-note err">探せなかった記録：'
+      + bulkFailures.map(function(f){ return "「" + esc(f.title) + "」"; }).join("、") + "</p>";
+  }
+  html += '<div class="row" style="margin-top:12px">'
+    + '<button class="btn" id="adoptHighBtn">おすすめ度の高い提案だけまとめて採用</button>'
+    + '<button class="btn primary" id="applyBulkBtn">選んだ提案を反映する</button></div>';
+  box.innerHTML = html;
+  Array.prototype.forEach.call(box.querySelectorAll("[data-prop]"), function(b){
+    b.addEventListener("click", function(){
+      var p = bulkProposals[parseInt(b.getAttribute("data-prop"), 10)];
+      p.sel = parseInt(b.getAttribute("data-cand"), 10);
+      renderBulkResults("候補の選択を変更しました。");
+    });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll("[data-adopt]"), function(b){
+    b.addEventListener("click", function(){
+      var p = bulkProposals[parseInt(b.getAttribute("data-adopt"), 10)];
+      p.adopt = !p.adopt;
+      renderBulkResults(p.adopt ? "「" + p.title + "」の提案を採用にしました。" : "「" + p.title + "」の提案を採用しないにしました。");
+    });
+  });
+  document.getElementById("adoptHighBtn").addEventListener("click", function(){
+    var n = 0;
+    bulkProposals.forEach(function(p){
+      var best = 0;
+      p.candidates.forEach(function(c, ci){ if(c.score !== null && (p.candidates[best].score === null || c.score > p.candidates[best].score)) best = ci; });
+      var bc = p.candidates[best];
+      if(bc && bc.score !== null && bc.score >= 80){ p.sel = best; p.adopt = true; n++; }
+    });
+    renderBulkResults(n ? "おすすめ度80以上の提案 " + n + " 件を採用にしました。内容を確認してから反映してください。" : "おすすめ度80以上の提案はありませんでした。");
+  });
+  document.getElementById("applyBulkBtn").addEventListener("click", applyBulkProposals);
+}
+function applyBulkProposals(){
+  var applied = 0;
+  var notes = [];
+  bulkProposals.forEach(function(p){
+    if(!p.adopt) return;
+    var r = byId(p.recordId); if(!r) return;
+    var c = p.candidates[p.sel]; if(!c) return;
+    for(var i=0;i<r.links.length;i++){
+      if(r.links[i].url === c.url){ notes.push("「" + p.title + "」は同じリンクが登録済みのため反映しませんでした"); return; }
+    }
+    if(r.links.length >= 5){ notes.push("「" + p.title + "」はリンクが5件いっぱいのため反映しませんでした"); return; }
+    r.links.push({ url: c.url, label: c.site || "" });
+    applied++;
+  });
+  if(applied) save();
+  renderAll();
+  bulkProposals = []; bulkFailures = [];
+  document.getElementById("bulkResults").innerHTML =
+    '<p class="search-note"><b>' + applied + ' 件</b>のリンクを反映しました。</p>'
+    + (notes.length ? '<p class="search-note err">' + notes.map(esc).join("<br />") + "</p>" : "");
+  updateBulkTarget();
+  toast(applied + "件のリンクを反映しました");
+}
+
 /* ---------- 起動 ---------- */
 load();
+loadSettings();
+document.getElementById("setWorkerUrl").value = settings.workerUrl;
+document.getElementById("setToken").value = settings.token;
+refreshSettingsUI();
 renderAll();
 setView("played");
 })();
