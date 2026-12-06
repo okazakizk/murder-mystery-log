@@ -21,6 +21,12 @@ APIキーはこのWorkerのSecretにだけ置き、配布するページには�
 5. 表示されたURL（https://madamis-link-search.<あなた>.workers.dev）を控える。
 6. マダミス記録アプリの設定に、Worker URL とアクセストークンを入力する。
 
+## 更新方法（v1.1.0：検索の高速化）
+1. このフォルダの中身を、既存の `madamis-link-worker` フォルダに上書きコピーする（フォルダ名は変えない）
+2. そのフォルダで PowerShell を開き、`npx.cmd wrangler deploy` を実行する
+3. Secret の登録し直しは不要（前回の設定がそのまま使われます）
+変更内容：検索を並行実行に変更、検索クエリを最大2つに削減、同じタイトルの再検索はキャッシュ（最大7日）から返すようにして高速化。
+
 ## 注意
 - wrangler.toml の ALLOWED_ORIGINS は、アプリを置く場所（GitHub PagesのURL）に合わせてあります。PagesのURLが違う場合は書き換えてからデプロイしてください。
 - このWorkerは新規作成用です。既存の voice-ai-chat Worker とは別物で、上書きしません。

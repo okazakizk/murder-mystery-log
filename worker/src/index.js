@@ -83,8 +83,8 @@ async function generateQueries(env, title) {
     const queries = Array.isArray(parsed?.queries)
       ? parsed.queries.filter((q) => typeof q === "string" && q.trim())
       : [];
-    if (queries.length === 0) return fallback;
-    return [...new Set([...queries, ...fallback])].slice(0, 3);
+    if (queries.length === 0) return fallback.slice(0, 2);
+    return [...new Set([...queries, ...fallback])].slice(0, 2);
   } catch {
     return fallback;
   }
@@ -133,7 +133,7 @@ async function rankWithAI(env, title, candidates) {
           content: `シナリオ名: ${cleanTitle(title)}\n候補:\n${list}`,
         },
       ],
-      800
+      600
     );
     const parsed = parseJsonLoose(content);
     if (!parsed || !Array.isArray(parsed.ranked)) return null;
@@ -175,16 +175,31 @@ async function handleSearch(request, env) {
     return jsonResponse({ error: "invalid_title" }, 400, request, env);
   }
 
-  const queries = await generateQueries(env, title);
-  const found = [];
-  for (const q of queries) {
+  // Same title searched before: return the cached result when available.
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  let cacheKey = null;
+  if (cache) {
     try {
-      found.push(...(await searchTavily(env, q)));
+      cacheKey = new Request(
+        new URL(`/search-cache/${encodeURIComponent(title)}`, request.url).toString()
+      );
+      const hit = await cache.match(cacheKey);
+      if (hit) {
+        const cached = await hit.json();
+        return jsonResponse(cached, 200, request, env);
+      }
     } catch {
-      // A failed query must not fail the whole search.
+      cacheKey = null;
     }
   }
-  const candidates = dedupeCandidates(found).slice(0, 10);
+
+  const queries = await generateQueries(env, title);
+  // Run the searches in parallel; a failed query must not fail the whole search.
+  const perQuery = await Promise.all(
+    queries.map((q) => searchTavily(env, q).catch(() => []))
+  );
+  const found = perQuery.flat();
+  const candidates = dedupeCandidates(found).slice(0, 8);
   if (candidates.length === 0) {
     return jsonResponse({ candidates: [] }, 200, request, env);
   }
@@ -210,7 +225,23 @@ async function handleSearch(request, env) {
     .sort((a, b) => b.score - a.score)
     .slice(0, 5);
 
-  return jsonResponse({ candidates: ranked }, 200, request, env);
+  const payload = { candidates: ranked };
+  if (cache && cacheKey) {
+    try {
+      await cache.put(
+        cacheKey,
+        new Response(JSON.stringify(payload), {
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "public, max-age=604800",
+          },
+        })
+      );
+    } catch {
+      // Caching is best-effort only.
+    }
+  }
+  return jsonResponse(payload, 200, request, env);
 }
 
 export default {
