@@ -551,6 +551,20 @@
   @keyframes gpPulse{ 0%,100%{ opacity:1; } 50%{ opacity:.35; } }
   @media (prefers-reduced-motion: reduce){ .global-progress .gp-dot{ animation:none; } }
   .global-progress .gp-go{ margin-left:auto; color:var(--ink-2); font-size:var(--fs-sm); flex:none; font-weight:400; }
+  /* ---------- 同卓メンバー集計 ---------- */
+  .memberstats{ display:flex; flex-wrap:wrap; gap:8px; }
+  .memberstat{
+    border:1px solid var(--line-strong); background:var(--card); color:var(--ink);
+    border-radius:var(--r-pill); padding:6px 12px; min-height:var(--h-sm);
+    display:inline-flex; align-items:center; gap:8px; font-size:var(--fs-md); font-weight:700;
+  }
+  .memberstat:hover{ border-color:var(--gold); }
+  .memberstat b{ color:var(--enji-bright); font-family:"Shippori Mincho B1", serif; }
+  @media (prefers-color-scheme: dark){ .memberstat b{ color:var(--gold-soft); } }
+  .memberempty{ margin:0; font-size:var(--fs-md); color:var(--ink-3); line-height:1.7; }
+  #fOutcomeSeg button{ flex:1 1 40%; }
+  .sealed-part + .sealed-part{ margin-top:12px; }
+  .sealed-part .sk{ font-size:var(--fs-xs); color:var(--ink-3); font-weight:700; letter-spacing:.12em; margin-bottom:4px; }
   .hidden{ display:none !important; }
 </style>
 </head>
@@ -624,6 +638,7 @@
       <button class="chipbtn" data-cat="madamis" aria-pressed="false">マダミス</button>
       <button class="chipbtn" data-cat="story" aria-pressed="false">ストプレ</button>
       <button class="chipbtn" data-cat="other" aria-pressed="false">その他</button>
+      <button class="chipbtn" id="hostChip" aria-pressed="false">回せます <span id="hostCount">0</span>件</button>
     </div>
     <p class="listmeta"><span id="listCount"></span><span id="listAvg"></span></p>
     <div class="grid" id="cardGrid"></div>
@@ -660,6 +675,12 @@
         </label>
       </div>
       <div class="import-report" id="importReport" aria-live="polite"></div>
+    </div>
+
+    <div class="datasec">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.7c2.3.2 4.1 1.6 4.7 4.3"/></svg>同卓メンバー</h3>
+      <p>プレイ済みの記録から、メンバーごとに一緒に遊んだ本数を多い順に表示します。名前を押すと、そのメンバーの記録一覧へ移動します。</p>
+      <div class="memberstats" id="memberStats"></div>
     </div>
 
     <div class="datasec">
@@ -739,6 +760,16 @@
       </div>
       <div class="fgrid">
         <div class="field">
+          <label for="fAuthor">作者・制作サークル</label>
+          <input type="text" id="fAuthor" placeholder="例：○○制作委員会" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="fSeries">シリーズ名</label>
+          <input type="text" id="fSeries" placeholder="例：○○シリーズ" autocomplete="off" />
+        </div>
+      </div>
+      <div class="fgrid">
+        <div class="field">
           <label for="fDate">プレイ日</label>
           <input type="date" id="fDate" />
         </div>
@@ -774,6 +805,23 @@
           <button type="button" data-val="store" aria-pressed="false">店舗</button>
           <button type="button" data-val="other" aria-pressed="false">その他</button>
         </div>
+      </div>
+      <div class="field">
+        <label>推理の結果</label>
+        <div class="seg wrap" id="fOutcomeSeg">
+          <button type="button" data-val="" aria-pressed="true">未設定</button>
+          <button type="button" data-val="solved" aria-pressed="false">犯人を当てた</button>
+          <button type="button" data-val="missed" aria-pressed="false">当てられなかった</button>
+          <button type="button" data-val="na" aria-pressed="false">該当なし</button>
+        </div>
+        <p class="hint">GMで回した場合や、推理要素のない作品では「該当なし」を選べます。</p>
+      </div>
+      <div class="field">
+        <label class="checkline">
+          <input type="checkbox" id="fHostExcluded" />
+          <span>「回せます」リストに入れない（回す予定なし）</span>
+        </label>
+        <p class="hint">プレイ済みの作品は、通常は自分がGMで回せる作品として数えます。回す予定がない作品だけチェックしてください。</p>
       </div>
       <div class="field">
         <label>星評価</label>
@@ -824,6 +872,11 @@
         <label for="fSpoiler">ネタバレ感想（封印）</label>
         <textarea id="fSpoiler" placeholder="真相や犯人など、伏せておきたい感想はこちらへ"></textarea>
         <p class="hint">詳細では封印表示され、開封したときだけ読めます。</p>
+      </div>
+      <div class="field">
+        <label for="fEnding">到達したエンディング名（封印）</label>
+        <input type="text" id="fEnding" placeholder="例：エンディングA" autocomplete="off" />
+        <p class="hint">エンディング名もネタバレとして扱います。詳細では封印を開いたときだけ、ネタバレ感想と一緒に表示されます。</p>
       </div>
       <div class="dangerzone hidden" id="formDanger">
         <button type="button" class="dz-toggle" id="formDangerToggle" aria-expanded="false" aria-controls="formDangerBody">この記録を削除する</button>
@@ -945,17 +998,20 @@
 var LS_KEY = "madamis-records:v1";
 var CATS = { madamis:"マダミス", story:"ストプレ", other:"その他" };
 var PLACES = { package:"パッケージ", online:"オンライン", store:"店舗", other:"その他" };
+var OUTCOMES = { solved:"犯人を当てた", missed:"当てられなかった", na:"該当なし" };
 
 var records = [];
 var view = "played";           // played | want | data | detail
 var returnView = "played";     // 詳細画面から戻る先の一覧ビュー
 var catFilter = "all";
+var hostFilter = false;        // 「回せます」リスト表示中かどうか
+var memberFilter = "";         // 同卓メンバー集計から選んだメンバー名（完全一致で絞り込む）
 var editingId = null;
 var detailId = null;
 var spoilerOpen = false;
 var pendingImport = null;      // {records:[...], dups:Set of index}
 var confirmAction = null;
-var formState = { status:"played", category:"madamis", role:"", rating:0, place:"" };
+var formState = { status:"played", category:"madamis", role:"", rating:0, place:"", outcome:"" };
 var formLinks = [];            // 編集中のリンク [{url, label}]（最大5件）
 var selectedMap = {};          // 一括変更で選択中の記録ID（id -> true）。チェックが1件以上入っている間だけ選択バーが出る
 var bulkView = "played";       // 一括変更パネルを開いたときの一覧ビュー
@@ -1033,9 +1089,14 @@ function normalize(r){
     title: s(r.title).trim(),
     playedDate: s(r.playedDate),
     category: cat,
+    author: s(r.author),
+    series: s(r.series),
     characterName: s(r.characterName),
     role: role,
     rating: rating,
+    outcome: OUTCOMES[r.outcome] ? r.outcome : "",
+    endingName: s(r.endingName),
+    hostExcluded: !!r.hostExcluded,
     impressions: s(r.impressions),
     spoilerImpressions: s(r.spoilerImpressions),
     members: s(r.members),
@@ -1177,6 +1238,16 @@ function removeRecord(id){
   r.deletedAt = now; r.updatedAt = now;
 }
 function dupKey(r){ return r.title.trim() + "||" + s(r.playedDate); }
+/* 「回せます」対象：プレイ済みで、「回す予定なし」の印が付いていない記録 */
+function hostableRecords(){
+  return liveRecords().filter(function(r){ return r.status === "played" && !r.hostExcluded; });
+}
+function updateHostChip(){
+  var chip = document.getElementById("hostChip");
+  if(chip) chip.setAttribute("aria-pressed", hostFilter ? "true" : "false");
+  var cnt = document.getElementById("hostCount");
+  if(cnt) cnt.textContent = hostableRecords().length;
+}
 
 /* ---------- サマリー ---------- */
 function renderSummary(){
@@ -1198,17 +1269,23 @@ function renderSummary(){
   html += '</span>';
   document.getElementById("summary").innerHTML = html;
   document.getElementById("exportMeta").textContent = "現在の記録：" + (played.length + want.length) + "件（プレイ済み " + played.length + "件／遊びたい " + want.length + "件）";
+  updateHostChip();
 }
 
 /* ---------- 一覧 ---------- */
 function currentList(){
   var q = document.getElementById("searchInput").value.trim().toLowerCase();
   var sort = document.getElementById("sortSelect").value;
-  var list = liveRecords().filter(function(r){ return r.status === view; });
+  var list = liveRecords().filter(function(r){
+    return hostFilter ? (r.status === "played" && !r.hostExcluded) : (r.status === view);
+  });
   if(catFilter !== "all") list = list.filter(function(r){ return r.category === catFilter; });
+  if(memberFilter){
+    list = list.filter(function(r){ return splitMembers(r.members).indexOf(memberFilter) !== -1; });
+  }
   if(q){
     list = list.filter(function(r){
-      return (r.title + " " + r.characterName + " " + r.members + " " + r.genre + " " + r.impressions).toLowerCase().indexOf(q) !== -1;
+      return (r.title + " " + r.author + " " + r.series + " " + r.characterName + " " + r.members + " " + r.genre + " " + r.impressions).toLowerCase().indexOf(q) !== -1;
     });
   }
   list.sort(function(a,b){
@@ -1234,15 +1311,21 @@ function catBadge(cat){
 }
 function renderList(){
   updateSelBar();
+  updateHostChip();
   if(view !== "played" && view !== "want") return;
   var list = currentList();
   var grid = document.getElementById("cardGrid");
   var empty = document.getElementById("emptyState");
-  var totalInView = liveRecords().filter(function(r){return r.status===view;}).length;
-  document.getElementById("listCount").textContent =
-    (catFilter!=="all" || document.getElementById("searchInput").value.trim())
-      ? list.length + "件を表示（全" + totalInView + "件）"
-      : "全" + totalInView + "件";
+  var totalInView = hostFilter
+    ? hostableRecords().length
+    : liveRecords().filter(function(r){return r.status===view;}).length;
+  document.getElementById("listCount").textContent = hostFilter
+    ? ((catFilter!=="all" || document.getElementById("searchInput").value.trim())
+        ? list.length + "件を表示（回せます全" + totalInView + "件）"
+        : "回せます全" + totalInView + "件")
+    : ((catFilter!=="all" || document.getElementById("searchInput").value.trim())
+        ? list.length + "件を表示（全" + totalInView + "件）"
+        : "全" + totalInView + "件");
   var rated = list.filter(function(r){return r.rating>0;});
   document.getElementById("listAvg").textContent = rated.length
     ? "表示中の平均評価 ★" + (rated.reduce(function(a,r){return a+r.rating;},0)/rated.length).toFixed(1) : "";
@@ -1251,10 +1334,14 @@ function renderList(){
     grid.innerHTML = "";
     empty.classList.remove("hidden");
     if(totalInView === 0){
-      document.getElementById("emptyTitle").textContent = view==="want" ? "「遊びたい」はまだ空です" : "まだファイルがありません";
-      document.getElementById("emptyText").textContent = view==="want"
-        ? "気になる作品をここに挟んでおけます。"
-        : "最初の1本を記録すると、ここに並びます。";
+      document.getElementById("emptyTitle").textContent = hostFilter
+        ? "回せる作品はまだありません"
+        : (view==="want" ? "「遊びたい」はまだ空です" : "まだファイルがありません");
+      document.getElementById("emptyText").textContent = hostFilter
+        ? "プレイ済みの記録が増えると、ここに並びます。「回す予定なし」の印を付けた作品は外れます。"
+        : (view==="want"
+          ? "気になる作品をここに挟んでおけます。"
+          : "最初の1本を記録すると、ここに並びます。");
       document.getElementById("emptyAddBtn").textContent = view==="want" ? "遊びたい作品を追加" : "記録を追加";
     }else{
       document.getElementById("emptyTitle").textContent = "条件に合う記録がありません";
@@ -1309,7 +1396,43 @@ function renderList(){
     });
   });
 }
-function renderAll(){ renderSummary(); renderList(); }
+function renderAll(){ renderSummary(); renderMemberStats(); renderList(); }
+
+/* ---------- 同卓メンバーの集計 ---------- */
+function renderMemberStats(){
+  var box = document.getElementById("memberStats");
+  if(!box) return;
+  var counts = {};
+  liveRecords().filter(function(r){ return r.status === "played"; }).forEach(function(r){
+    splitMembers(r.members).forEach(function(name){ counts[name] = (counts[name] || 0) + 1; });
+  });
+  var names = Object.keys(counts).sort(function(a, b){
+    return counts[b] - counts[a] || a.localeCompare(b, "ja");
+  });
+  if(!names.length){
+    box.innerHTML = '<p class="memberempty">まだ同卓メンバーの記録がありません。</p>';
+    return;
+  }
+  box.innerHTML = names.map(function(name){
+    return '<button type="button" class="memberstat" data-member="' + esc(name) + '"><span>' + esc(name) + '</span><b>' + counts[name] + '本</b></button>';
+  }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll("[data-member]"), function(b){
+    b.addEventListener("click", function(){ showMemberRecords(b.getAttribute("data-member")); });
+  });
+}
+function showMemberRecords(name){
+  catFilter = "all";
+  Array.prototype.forEach.call(document.querySelectorAll("#catChips .chipbtn[data-cat]"), function(x){
+    x.setAttribute("aria-pressed", x.getAttribute("data-cat") === "all" ? "true" : "false");
+  });
+  document.getElementById("searchInput").value = name;
+  setView("played");
+  memberFilter = name;
+  hostFilter = false;
+  updateHostChip();
+  renderList();
+  toast(name + " さんと遊んだ記録を表示しています");
+}
 
 /* ---------- 一括変更（選択モード） ---------- */
 function selectedCount(){
@@ -1445,6 +1568,7 @@ document.getElementById("bulkApplyBtn").addEventListener("click", function(){
 /* ---------- ビュー切替 ---------- */
 function setView(v){
   view = v;
+  if(v !== "played") hostFilter = false;
   selectedMap = {};
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
     t.setAttribute("aria-selected", t.getAttribute("data-view")===v ? "true" : "false");
@@ -1464,16 +1588,28 @@ function setView(v){
 Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
   t.addEventListener("click", function(){ setView(t.getAttribute("data-view")); });
 });
-Array.prototype.forEach.call(document.querySelectorAll("#catChips .chipbtn"), function(b){
+Array.prototype.forEach.call(document.querySelectorAll("#catChips .chipbtn[data-cat]"), function(b){
   b.addEventListener("click", function(){
     catFilter = b.getAttribute("data-cat");
-    Array.prototype.forEach.call(document.querySelectorAll("#catChips .chipbtn"), function(x){
+    hostFilter = false;
+    Array.prototype.forEach.call(document.querySelectorAll("#catChips .chipbtn[data-cat]"), function(x){
       x.setAttribute("aria-pressed", x===b ? "true" : "false");
     });
     renderList();
   });
 });
-document.getElementById("searchInput").addEventListener("input", renderList);
+document.getElementById("hostChip").addEventListener("click", function(){
+  var next = !hostFilter;
+  if(next && view !== "played") setView("played");
+  hostFilter = next;
+  updateHostChip();
+  renderList();
+});
+document.getElementById("searchInput").addEventListener("input", function(){
+  /* 集計から選んだメンバー名と違う文字を入力し始めたら、メンバー絞り込みは解除する */
+  if(memberFilter && this.value.trim() !== memberFilter) memberFilter = "";
+  renderList();
+});
 document.getElementById("sortSelect").addEventListener("change", renderList);
 
 /* ---------- 詳細 ---------- */
@@ -1531,6 +1667,8 @@ function renderDetailPage(r){
   var rows = "";
   rows += fieldRow("プレイ日", r.playedDate ? fmtDate(r.playedDate) : "");
   rows += fieldRow("種別", CATS[r.category]);
+  rows += fieldRow("作者・制作サークル", r.author, "full");
+  rows += fieldRow("シリーズ名", r.series);
   rows += fieldRow("立場", r.role);
   rows += fieldRow("どこで遊んだか", r.playedPlace ? PLACES[r.playedPlace] : "");
   rows += fieldRow("演じたキャラ", r.characterName, "full");
@@ -1538,22 +1676,31 @@ function renderDetailPage(r){
   rows += fieldRow("対応人数", r.playerCount);
   rows += fieldRow("同卓メンバー", r.members, "full wide");
   rows += fieldRow("プレイ時間", r.playTime);
+  rows += fieldRow("推理の結果", r.outcome ? OUTCOMES[r.outcome] : "");
   rows += fieldRowHTML("評価", r.rating > 0
     ? '<span class="stars">' + starsHTML(r.rating) + '</span>'
     : '<span class="unset">未設定</span>');
   var spoiler = "";
-  if(!r.spoilerImpressions){
-    spoiler = '<div class="detail-note"><div class="k">ネタバレ感想</div><div class="body unset">未設定</div></div>';
+  var hasSealed = !!(r.spoilerImpressions || r.endingName);
+  if(!hasSealed){
+    spoiler = '<div class="detail-note"><div class="k">ネタバレ感想・到達エンディング</div><div class="body unset">未設定</div></div>';
   }else if(spoilerOpen){
-    spoiler = '<div class="detail-note"><div class="k">ネタバレ感想</div><div class="body">' + esc(r.spoilerImpressions) + '</div></div>';
+    var sealedBody = "";
+    if(r.endingName) sealedBody += '<div class="sealed-part"><div class="sk">到達したエンディング名</div><div>' + esc(r.endingName) + '</div></div>';
+    if(r.spoilerImpressions) sealedBody += '<div class="sealed-part"><div class="sk">ネタバレ感想</div><div style="white-space:pre-wrap">' + esc(r.spoilerImpressions) + '</div></div>';
+    spoiler = '<div class="detail-note"><div class="k">ネタバレ感想・到達エンディング</div><div class="body">' + sealedBody + '</div></div>';
   }else{
-    spoiler = '<div class="detail-note"><div class="k">ネタバレ感想</div>'
+    spoiler = '<div class="detail-note"><div class="k">ネタバレ感想・到達エンディング</div>'
       + '<div class="spoiler-sealed"><span class="stamp-seal">封印</span>'
-      + '<p>ネタバレを含みます。</p>'
+      + '<p>ネタバレ感想や到達したエンディング名を含みます。</p>'
       + '<button type="button" class="btn small danger" id="unsealBtn">封印を解いて読む</button></div></div>';
   }
-  var moveBtn = r.status==="want"
-    ? '<button type="button" class="btn gold" id="detailMoveBtn">プレイ済みに移動</button>' : "";
+  var actionBtns = "";
+  if(r.status==="want") actionBtns += '<button type="button" class="btn gold" id="detailMoveBtn">プレイ済みに移動</button>';
+  if(r.status==="played"){
+    actionBtns += '<button type="button" class="btn" id="detailHostBtn">'
+      + (r.hostExcluded ? "回せますリストに戻す" : "回す予定なしにする") + '</button>';
+  }
   var linksHtml = '<div class="detail-note"><div class="k">作品ページへのリンク</div>';
   if(r.links && r.links.length){
     linksHtml += '<div class="linklist">'
@@ -1591,7 +1738,7 @@ function renderDetailPage(r){
     + '</div><div>'
     + linksHtml
     + '</div></div>'
-    + (moveBtn ? '<div class="sheet-actions" style="position:static;border-top:none;padding:0">' + moveBtn + '</div>' : '')
+    + (actionBtns ? '<div class="sheet-actions" style="position:static;border-top:none;padding:0">' + actionBtns + '</div>' : '')
     + '<div class="dangerzone">'
     + '<button type="button" class="dz-toggle" id="detailDangerToggle" aria-expanded="false" aria-controls="detailDangerBody">この記録を削除する</button>'
     + '<div class="dz-body hidden" id="detailDangerBody"><p>削除すると元に戻せません。</p>'
@@ -1627,6 +1774,13 @@ function renderDetailPage(r){
     if(!r.playedDate) r.playedDate = new Date().toISOString().slice(0,10);
     touch(r);
     save(); renderDetailPage(r); renderSummary(); toast("「記録」へ移動しました");
+  });
+  var hb = document.getElementById("detailHostBtn");
+  if(hb) hb.addEventListener("click", function(){
+    r.hostExcluded = !r.hostExcluded;
+    touch(r);
+    save(); renderDetailPage(r); renderSummary();
+    toast(r.hostExcluded ? "「回せます」リストから外しました" : "「回せます」リストに戻しました");
   });
 }
 document.getElementById("detailBackBtn").addEventListener("click", backToList);
@@ -1667,6 +1821,7 @@ bindSeg("fStatusSeg", "status");
 bindSeg("fCatSeg", "category");
 bindSeg("fRoleSeg", "role");
 bindSeg("fPlaceSeg", "place");
+bindSeg("fOutcomeSeg", "outcome");
 
 /* ---------- リンク編集（1記録あたり最大5件） ---------- */
 function renderLinkRows(){
@@ -1722,17 +1877,21 @@ document.getElementById("formFindBtn").addEventListener("click", function(){
 function openForm(r){
   editingId = r ? r.id : null;
   formState = r
-    ? { status:r.status, category:r.category, role:r.role, rating:r.rating, place:r.playedPlace }
-    : { status:(view==="want" ? "want" : "played"), category:"madamis", role:"", rating:0, place:"" };
+    ? { status:r.status, category:r.category, role:r.role, rating:r.rating, place:r.playedPlace, outcome:r.outcome }
+    : { status:(view==="want" ? "want" : "played"), category:"madamis", role:"", rating:0, place:"", outcome:"" };
   document.getElementById("formTitle").textContent = r ? "記録を編集" : (formState.status==="want" ? "遊びたい作品を追加" : "記録を追加");
   setSeg(document.getElementById("fStatusSeg"), formState.status);
   setSeg(document.getElementById("fCatSeg"), formState.category);
   setSeg(document.getElementById("fRoleSeg"), formState.role);
   setSeg(document.getElementById("fPlaceSeg"), formState.place);
+  setSeg(document.getElementById("fOutcomeSeg"), formState.outcome);
   renderStarInput();
   document.getElementById("fTitle").value = r ? r.title : "";
+  document.getElementById("fAuthor").value = r ? r.author : "";
+  document.getElementById("fSeries").value = r ? r.series : "";
   document.getElementById("fDate").value = r ? r.playedDate : "";
   document.getElementById("fChar").value = r ? r.characterName : "";
+  document.getElementById("fHostExcluded").checked = r ? !!r.hostExcluded : false;
   document.getElementById("fGenre").value = r ? r.genre : "";
   document.getElementById("fMembers").value = r ? r.members : "";
   document.getElementById("fCount").value = r ? r.playerCount : "";
@@ -1745,6 +1904,7 @@ function openForm(r){
   resetDangerToggle("formDangerToggle", "formDangerBody");
   document.getElementById("fImp").value = r ? r.impressions : "";
   document.getElementById("fSpoiler").value = r ? r.spoilerImpressions : "";
+  document.getElementById("fEnding").value = r ? r.endingName : "";
   openOverlay("formOverlay");
   setTimeout(function(){ document.getElementById("fTitle").focus(); }, 60);
 }
@@ -1763,9 +1923,14 @@ document.getElementById("recordForm").addEventListener("submit", function(ev){
     title: title,
     playedDate: document.getElementById("fDate").value || "",
     category: formState.category,
+    author: document.getElementById("fAuthor").value.trim(),
+    series: document.getElementById("fSeries").value.trim(),
     status: formState.status,
     role: formState.role,
     rating: formState.status==="want" ? 0 : formState.rating,
+    outcome: formState.status==="want" ? "" : formState.outcome,
+    endingName: document.getElementById("fEnding").value.trim(),
+    hostExcluded: document.getElementById("fHostExcluded").checked,
     characterName: document.getElementById("fChar").value.trim(),
     genre: document.getElementById("fGenre").value.trim(),
     members: document.getElementById("fMembers").value.trim(),
@@ -1860,8 +2025,10 @@ document.getElementById("exportBtn").addEventListener("click", function(){
     exportedAt: new Date().toISOString(),
     records: visibleRecords().map(function(r){
       return {
-        id:r.id, title:r.title, playedDate:r.playedDate, category:r.category, characterName:r.characterName,
-        role:r.role, rating:r.rating, impressions:r.impressions, spoilerImpressions:r.spoilerImpressions,
+        id:r.id, title:r.title, playedDate:r.playedDate, category:r.category,
+        author:r.author, series:r.series, characterName:r.characterName,
+        role:r.role, rating:r.rating, outcome:r.outcome, endingName:r.endingName, hostExcluded:!!r.hostExcluded,
+        impressions:r.impressions, spoilerImpressions:r.spoilerImpressions,
         members:r.members, genre:r.genre, playerCount:r.playerCount, playTime:r.playTime,
         playedPlace:r.playedPlace,
         links:r.links, status:r.status, createdAt:r.createdAt,
