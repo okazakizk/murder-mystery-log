@@ -1118,10 +1118,14 @@ function candInner(c){
     + '<span class="cand-url">' + esc(c.url) + '</span>'
     + (c.reason ? '<span class="cand-reason">' + esc(c.reason) + '</span>' : '');
 }
-/* 候補を探して area に一覧表示する。候補タップで onPick(候補, ボタン要素) を呼ぶ */
+/* 候補を探して area に一覧表示する。候補タップで onPick(候補, ボタン要素) を呼ぶ。
+   同じ場所で検索中は二重に走らせない（無駄な通信と再描画を防ぐ） */
 function runCandidateSearch(title, area, onPick){
+  if(area._searching) return;
+  area._searching = true;
   area.innerHTML = '<p class="search-note">リンクを探しています…</p>';
   searchLinks(title).then(function(cands){
+    area._searching = false;
     if(!cands.length){
       area.innerHTML = '<p class="search-note">候補は見つかりませんでした。</p>';
       return;
@@ -1134,6 +1138,7 @@ function runCandidateSearch(title, area, onPick){
       b.addEventListener("click", function(){ onPick(cands[parseInt(b.getAttribute("data-cand"), 10)], b); });
     });
   }).catch(function(err){
+    area._searching = false;
     area.innerHTML = '<p class="search-note err">' + esc(err.message) + '</p>';
   });
 }
@@ -1453,6 +1458,8 @@ function setView(v){
   document.getElementById("addBtnLabel").textContent = v==="want" ? "遊びたい作品を追加" : "記録を追加";
   if(v === "data") updateBulkTarget();
   renderList();
+  /* 画面を切り替えても一括検索は止めない。常時表示の進捗を新しい画面でも出し直す */
+  if(typeof updateBulkUI === "function") updateBulkUI();
 }
 Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
   t.addEventListener("click", function(){ setView(t.getAttribute("data-view")); });
@@ -1515,6 +1522,8 @@ function showDetail(id){
     t.setAttribute("aria-selected", "false");
   });
   renderDetailPage(r);
+  /* 詳細へ移っても一括検索は裏で継続する。常時表示の進捗は隠さない */
+  if(typeof updateBulkUI === "function") updateBulkUI();
   window.scrollTo(0, 0);
 }
 function backToList(){ setView(returnView || "played"); }
@@ -2012,34 +2021,61 @@ var bulkEmpty = 0;        // 候補が1件も見つからなかった件数
 var bulkRunning = false;
 var bulkStop = false;
 var bulkDone = 0;         // 処理が終わった件数
+var bulkActive = 0;       // 現在処理中の件数（進捗の「○件目」算出用）
 var bulkTotalCount = 0;   // 対象の総件数
 var bulkLabel = "";       // 進捗表示に出す区分（例：追加した記録）
 var bulkQueue = [];       // 実行中に来た追加の対象 [{targets, label}]
+/* 同時実行数：ブラウザの同一ホスト接続上限（一般に6）の中で、進捗表示や
+   他の操作の余地を残しつつ実効速度が上がる 5 件にする（従来は3件）。
+   Worker側は1リクエスト=1タイトルで状態を持たないため、この範囲では制限に触れない */
+var BULK_CONCURRENCY = 5;
+/* 進捗表示の要素は一度だけ取得して使い回す（1件終わるたびの getElementById を避ける） */
+var bulkEls = null;
+function getBulkEls(){
+  if(bulkEls) return bulkEls;
+  bulkEls = {
+    gp: document.getElementById("globalProgress"),
+    gpText: document.getElementById("globalProgressText"),
+    wrap: document.getElementById("bulkProgress"),
+    text: document.getElementById("bulkProgressText"),
+    bar: document.getElementById("bulkProgressBar"),
+    runBtn: document.getElementById("bulkRunBtn"),
+    targetCount: document.getElementById("bulkTargetCount"),
+    results: document.getElementById("bulkResults")
+  };
+  return bulkEls;
+}
 function bulkTargets(){
   var inc = document.getElementById("bulkIncludeLinked").checked;
   return liveRecords().filter(function(r){ return inc || !(r.links && r.links.length); });
 }
 function updateBulkTarget(){
   var n = bulkTargets().length;
-  document.getElementById("bulkTargetCount").textContent = "対象は " + n + " 件です";
-  document.getElementById("bulkRunBtn").disabled = bulkRunning || n === 0;
+  var els = getBulkEls();
+  els.targetCount.textContent = "対象は " + n + " 件です";
+  els.runBtn.disabled = bulkRunning || n === 0;
 }
 /* 進捗表示：データ画面の進捗バーと、画面上部の常時表示の両方を更新する。
+   1件終わるごとに呼ぶが、書き換えるのは進捗テキストとバー幅だけ。
+   一覧全体の再描画（renderAll）は検索完了時に1回だけ行う。
    どちらの画面にいても処理は止まらない（表示要素が隠れていても更新し続ける） */
 function updateBulkUI(){
-  var gp = document.getElementById("globalProgress");
+  var els = getBulkEls();
   if(bulkRunning){
-    gp.classList.remove("hidden");
-    document.getElementById("globalProgressText").textContent =
+    els.gp.classList.remove("hidden");
+    els.gpText.textContent =
       "リンク検索中 " + bulkDone + "/" + bulkTotalCount + (bulkLabel ? "（" + bulkLabel + "）" : "");
-    document.getElementById("bulkProgress").classList.remove("hidden");
-    document.getElementById("bulkProgressText").textContent =
-      bulkTotalCount + "件中 " + Math.min(bulkDone + 1, bulkTotalCount) + "件目を処理中…（完了 " + bulkDone + " / " + bulkTotalCount + " 件）";
-    document.getElementById("bulkProgressBar").style.width =
+    els.wrap.classList.remove("hidden");
+    var current = bulkTotalCount ? Math.min(bulkDone + 1, bulkTotalCount) : 0;
+    /* 開始直後（完了0件）でも必ず「○件中 ○件目を処理中（完了 ○/○件）」を出す */
+    els.text.textContent = bulkTotalCount
+      ? bulkTotalCount + "件中 " + current + "件目を処理中（完了 " + bulkDone + "/" + bulkTotalCount + "件）"
+      : "リンク検索中（完了 " + bulkDone + "/" + bulkTotalCount + "件）";
+    els.bar.style.width =
       (bulkTotalCount ? Math.round((bulkDone / bulkTotalCount) * 100) : 0) + "%";
   }else{
-    gp.classList.add("hidden");
-    document.getElementById("bulkProgress").classList.add("hidden");
+    els.gp.classList.add("hidden");
+    els.wrap.classList.add("hidden");
   }
 }
 document.getElementById("globalProgress").addEventListener("click", function(){ setView("data"); });
@@ -2050,50 +2086,60 @@ document.getElementById("bulkRunBtn").addEventListener("click", function(){
   if(!isConfigured()){ toast("リンク検索は準備中です"); return; }
   var targets = bulkTargets();
   if(!targets.length) return;
+  /* 押した直後から進捗が見えるよう、開始処理の中で同期的に進捗表示を出す */
   startBulkLinkSearch(targets, "");
 });
-/* 一括リンク検索の本体。同時に3件まで並行して探し、終わったら自動で反映する。
+/* 一括リンク検索の本体。画面（ビュー）には紐付けず、この関数内の
+   Promise連鎖だけで最後まで進む。setTimeout / setInterval は使わないので、
+   ブラウザのタブが裏に回ってタイマーが間引かれても止まらない。
+   同時に BULK_CONCURRENCY 件まで並行して探し、終わったら自動で反映する。
+   1件終わるごとに一覧全体は再描画せず、進捗表示だけを更新する。
    実行中に別の対象が来たらキューに入れ、終わり次第続けて処理する */
 function startBulkLinkSearch(targets, label){
   targets = (targets || []).filter(function(r){ return r && byId(r.id); });
   if(!targets.length || !isConfigured()) return false;
   if(bulkRunning){ bulkQueue.push({ targets: targets, label: label || "" }); return true; }
   bulkRunning = true; bulkStop = false; bulkProposals = []; bulkFailures = []; bulkEmpty = 0;
-  bulkDone = 0; bulkTotalCount = targets.length; bulkLabel = label || "";
-  document.getElementById("bulkResults").innerHTML = "";
+  bulkDone = 0; bulkActive = 0; bulkTotalCount = targets.length; bulkLabel = label || "";
+  getBulkEls().results.innerHTML = "";
   updateBulkTarget();
-  var total = targets.length, next = 0, active = 0, finished = false;
+  /* 進捗表示は最初の検索が返る前に、ここで同期的に必ず出す */
+  updateBulkUI();
+  var total = targets.length, next = 0, finished = false;
   function maybeFinish(){
     if(finished) return;
-    if(bulkDone >= total || (bulkStop && active === 0)){
+    if(bulkDone >= total || (bulkStop && bulkActive === 0)){
       finished = true;
+      bulkActive = 0;
       bulkProposals.sort(function(a, b){ return a.ord - b.ord; });
       finishBulkSearch();
     }
   }
   function pump(){
-    while(!bulkStop && active < 3 && next < total){
+    while(!bulkStop && bulkActive < BULK_CONCURRENCY && next < total){
       (function(r, ord){
-        active++;
+        bulkActive++;
         searchLinks(r.title).then(function(cands){
           if(cands.length) bulkProposals.push({ recordId: r.id, title: r.title, candidates: cands, ord: ord });
           else bulkEmpty++;
         }).catch(function(err){
           bulkFailures.push({ title: r.title, reason: err.message });
         }).then(function(){
-          active--; bulkDone++; updateBulkUI(); pump(); maybeFinish();
+          bulkActive--; bulkDone++;
+          /* ここでは進捗だけを更新する。一覧の再描画は完了時に1回だけ */
+          updateBulkUI();
+          pump(); maybeFinish();
         });
       })(targets[next], next);
       next++;
     }
     maybeFinish();
   }
-  updateBulkUI();
   pump();
   return true;
 }
 function finishBulkSearch(){
-  bulkRunning = false;
+  bulkRunning = false; bulkActive = 0;
   /* 確認ステップなし：各記録についてスコア最上位の候補をそのまま反映する。
      未登録の記録には追加、探し直し対象にした登録済みの記録は先頭リンクを置き換える。
      最上位候補が既存リンクと重複する記録はスキップする */
@@ -2121,7 +2167,7 @@ function finishBulkSearch(){
   renderAll();
   updateBulkTarget();
   updateBulkUI();
-  document.getElementById("bulkResults").innerHTML =
+  getBulkEls().results.innerHTML =
     '<p class="search-note">' + (bulkStop ? "途中で止めました。ここまでに見つかった分を反映しました。" : "検索が終わり、見つかった候補を反映しました。") + '</p>'
     + '<p class="search-note">反映した記録：<b>' + updated + '件</b>／候補が見つからなかった記録：<b>' + notFound + '件</b>／反映しなかった記録：<b>' + skipped + '件</b></p>';
   bulkProposals = []; bulkFailures = []; bulkEmpty = 0; bulkLabel = "";
