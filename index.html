@@ -89,7 +89,7 @@
   a{ color:var(--enji-bright); }
   @media (prefers-color-scheme: dark){ a{ color:var(--gold-soft); } }
 
-  .wrap{ max-width:1060px; margin:0 auto; padding:20px 16px 72px; }
+  .wrap{ max-width:1060px; margin:0 auto; padding:calc(20px + env(safe-area-inset-top)) 16px 72px; }
 
   /* ---------- 表紙（事件ファイルの表紙） ---------- */
   .cover{
@@ -193,18 +193,19 @@
   .listmeta{ margin:14px 2px 10px; color:var(--ink-2); font-size:13px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
 
   /* ---------- カード ---------- */
-  .grid{ display:grid; grid-template-columns:1fr; gap:12px; }
+  .grid{ display:grid; grid-template-columns:1fr; gap:9px; }
   @media (min-width:720px){ .grid{ grid-template-columns:1fr 1fr; } }
   @media (min-width:1020px){ .grid{ grid-template-columns:1fr 1fr 1fr; } }
   .card{
     position:relative; text-align:left; width:100%;
     border:1px solid var(--line-strong); background:linear-gradient(165deg, var(--card), var(--card-2));
-    padding:15px 16px 13px; display:flex; flex-direction:column; gap:7px;
+    padding:9px 14px; display:flex; flex-direction:column; gap:4px; justify-content:center;
+    min-height:60px;
     box-shadow:0 3px 10px rgba(62,42,18,.08); color:var(--ink);
   }
   .card:hover{ border-color:var(--gold); }
   .card:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
-  .card-top{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .card-top{ display:flex; align-items:center; gap:8px; }
   .badge{
     font-size:11.5px; font-weight:900; letter-spacing:.08em; padding:3px 9px; border-radius:3px;
     display:inline-flex; align-items:center; gap:5px; color:#fff;
@@ -213,13 +214,15 @@
   .badge.madamis{ background:#7c2230; }
   .badge.story{ background:#33526b; }
   .badge.other{ background:#7a5c1e; }
-  .card-date{ margin-left:auto; font-size:12.5px; color:var(--ink-2); font-variant-numeric:tabular-nums; letter-spacing:.03em; }
-  .card h3{
+  .card-date{ flex:none; font-size:12px; color:var(--ink-2); font-variant-numeric:tabular-nums; letter-spacing:.03em; }
+  .card-title{
     font-family:"Shippori Mincho B1", "Hiragino Mincho ProN", serif;
-    font-size:19px; font-weight:800; line-height:1.4; margin:0; letter-spacing:.02em;
-    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+    font-size:16.5px; font-weight:800; line-height:1.35; letter-spacing:.02em;
+    flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
-  .card-meta{ display:flex; flex-wrap:wrap; gap:6px 12px; font-size:13px; color:var(--ink-2); }
+  .card-line2{ display:flex; align-items:center; gap:6px 9px; font-size:12.5px; color:var(--ink-2); overflow:hidden; }
+  .card-who{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .card-tags{ display:inline-flex; gap:5px; flex:none; margin-left:auto; }
   .rolebadge{
     font-weight:900; font-size:11.5px; border:1.5px solid currentColor; border-radius:3px; padding:1px 7px; letter-spacing:.1em;
   }
@@ -229,22 +232,39 @@
   .stars{ color:var(--gold); font-size:15px; letter-spacing:2px; line-height:1; }
   .stars .off{ color:var(--line-strong); }
   .stars .rate-num{ color:var(--ink-2); font-size:12.5px; letter-spacing:0; margin-left:4px; }
-  .card-excerpt{
-    margin:0; font-size:13.5px; line-height:1.65; color:var(--ink-2);
-    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
-  }
-  .card-foot{ display:flex; flex-wrap:wrap; gap:6px; margin-top:auto; padding-top:4px; }
+  .stars.sm{ font-size:13px; letter-spacing:1px; white-space:nowrap; }
+  .stars.sm .rate-num{ font-size:12px; }
   .tag{
     font-size:12px; color:var(--ink-2); background:var(--chip); border:1px solid var(--line);
     padding:2.5px 9px; border-radius:999px;
   }
   .tag.link{ color:var(--enji-bright); font-weight:700; }
-  .seal-mini{
-    position:absolute; right:12px; bottom:10px; width:34px; height:34px; border-radius:50%;
-    background:var(--seal-bg); color:#f6e8d8; display:flex; align-items:center; justify-content:center;
-    font-family:"Shippori Mincho B1", serif; font-size:11px; font-weight:800; transform:rotate(-10deg);
-    box-shadow:inset 0 0 0 2px rgba(255,255,255,.25); opacity:.9;
+  .seal-inline{
+    flex:none; width:20px; height:20px; border-radius:50%;
+    background:var(--seal-bg); color:#f6e8d8; display:inline-flex; align-items:center; justify-content:center;
+    font-family:"Shippori Mincho B1", serif; font-size:10px; font-weight:800; transform:rotate(-10deg);
+    box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25); opacity:.9;
   }
+
+  /* ---------- 一括変更（選択モード） ---------- */
+  .selbar{
+    position:sticky; top:calc(env(safe-area-inset-top) + 8px); z-index:30;
+    display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+    border:1px solid var(--enji); background:var(--card-2);
+    padding:9px 11px; margin-top:12px; box-shadow:var(--shadow);
+  }
+  .selbar .selcount{ font-weight:900; font-size:14.5px; color:var(--enji-bright); white-space:nowrap; }
+  @media (prefers-color-scheme: dark){ .selbar .selcount{ color:var(--gold-soft); } }
+  .selbar .spacer{ flex:1; }
+  .card-check{
+    width:23px; height:23px; flex:none; border:1.5px solid var(--line-strong); border-radius:5px;
+    background:var(--input); color:transparent; display:inline-flex; align-items:center; justify-content:center;
+    font-size:14px; font-weight:900; line-height:1;
+  }
+  .card.selected{ border-color:var(--enji); box-shadow:0 0 0 1.5px var(--enji), 0 3px 10px rgba(62,42,18,.08); }
+  .card.selected .card-check{ background:var(--enji); border-color:var(--enji); color:#fff; }
+  .field label.checkline{ display:flex; font-size:14px; letter-spacing:0; color:var(--ink); }
+  #bulkOverlay input[type="text"]:disabled{ opacity:.45; }
 
   /* ---------- 空状態 ---------- */
   .empty{
@@ -376,14 +396,15 @@
 
   /* ---------- 削除（折り畳み） ---------- */
   .dangerzone{ margin-top:22px; border:1px solid var(--line); background:var(--card-2); }
-  .dangerzone summary{
-    cursor:pointer; list-style:none; padding:12px 14px; font-weight:700; font-size:14px; color:var(--danger);
+  .dz-toggle{
+    width:100%; border:none; background:none; cursor:pointer; text-align:left;
+    padding:12px 14px; font-weight:700; font-size:14px; color:var(--danger);
     display:flex; align-items:center; gap:8px; min-height:2.75rem;
   }
-  .dangerzone summary::-webkit-details-marker{ display:none; }
-  .dangerzone summary::after{ content:"▾"; margin-left:auto; color:var(--ink-3); font-size:13px; }
-  .dangerzone[open ] summary::after{ content:"▴"; }
+  .dz-toggle::after{ content:"▾"; margin-left:auto; color:var(--ink-3); font-size:13px; transition:transform .15s ease; }
+  .dz-toggle[aria-expanded="true"]::after{ transform:rotate(180deg); }
   .dangerzone .dz-body{ padding:0 14px 14px; }
+  .unset{ color:var(--ink-3); }
   .dangerzone .dz-body p{ margin:0 0 10px; font-size:13px; color:var(--ink-2); line-height:1.6; }
   .seg.wrap{ flex-wrap:wrap; }
   .seg.wrap button{ flex:1 1 30%; }
@@ -393,7 +414,7 @@
 
   /* ---------- 詳細画面（専用ページ） ---------- */
   .detail-topbar{
-    position:sticky; top:10px; z-index:30; display:flex; align-items:center; gap:10px;
+    position:sticky; top:calc(env(safe-area-inset-top) + 10px); z-index:30; display:flex; align-items:center; gap:10px;
     background:var(--card); border:1px solid var(--line-strong); box-shadow:var(--shadow); padding:8px 10px;
   }
   .detail-topbar .spacer{ flex:1; }
@@ -454,6 +475,17 @@
   }
   .toast.show{ transform:translate(-50%, 0); }
   .foot-note{ margin-top:26px; text-align:center; color:var(--ink-3); font-size:12px; line-height:1.8; }
+  .global-progress{
+    position:sticky; top:calc(env(safe-area-inset-top) + 8px); z-index:40; width:100%; margin-top:14px;
+    border:1px solid var(--gold); background:var(--card); color:var(--ink);
+    padding:10px 14px; border-radius:999px; font-weight:700; font-size:13.5px;
+    display:flex; align-items:center; gap:9px; box-shadow:var(--shadow); text-align:left;
+  }
+  .global-progress .gp-dot{ width:9px; height:9px; border-radius:50%; background:var(--enji-bright); flex:none; animation:gpPulse 1.2s ease-in-out infinite; }
+  @keyframes gpPulse{ 0%,100%{ opacity:1; } 50%{ opacity:.35; } }
+  @media (prefers-reduced-motion: reduce){ .global-progress .gp-dot{ animation:none; } }
+  .global-progress .gp-go{ margin-left:auto; color:var(--ink-2); font-size:12.5px; flex:none; }
+  .sync-status{ font-size:13.5px; color:var(--ink-2); margin:0 0 12px; line-height:1.7; }
   .hidden{ display:none !important; }
 </style>
 </head>
@@ -470,6 +502,13 @@
       <div class="summary" id="summary" aria-live="polite"></div>
     </div>
   </header>
+
+  <!-- 一括リンク検索の進捗（どの画面でも表示） -->
+  <button type="button" class="global-progress hidden" id="globalProgress">
+    <span class="gp-dot" aria-hidden="true"></span>
+    <span id="globalProgressText">リンク検索中 0/0</span>
+    <span class="gp-go">データ画面で見る ›</span>
+  </button>
 
   <!-- ビュー切替 -->
   <nav class="tabs" role="tablist" aria-label="表示切替" id="viewTabs">
@@ -507,6 +546,18 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span id="addBtnLabel">記録を追加</span>
       </button>
+      <button class="btn" id="bulkModeBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="4" height="4" rx="1"/><path d="m5 6 1 1 2-2"/><path d="M11 6h9M11 12h9M11 18h9"/><rect x="4" y="10" width="4" height="4" rx="1"/><path d="m5 12 1 1 2-2"/><rect x="4" y="16" width="4" height="4" rx="1"/><path d="m5 18 1 1 2-2"/></svg>
+        まとめて変更
+      </button>
+    </div>
+    <div class="selbar hidden" id="selBar">
+      <span class="selcount" id="selCount" aria-live="polite">0件を選択中</span>
+      <span class="spacer"></span>
+      <button class="btn small" id="selAllBtn">表示中をすべて選択</button>
+      <button class="btn small ghost" id="selClearBtn">選択を解除</button>
+      <button class="btn small primary" id="selEditBtn">変更する</button>
+      <button class="btn small ghost" id="selExitBtn">やめる</button>
     </div>
     <div class="chips" id="catChips" role="group" aria-label="種別で絞り込み">
       <button class="chipbtn" data-cat="all" aria-pressed="true">すべて</button>
@@ -529,6 +580,25 @@
 
   <!-- データパネル -->
   <section class="panel hidden" id="panel-data">
+    <div class="datasec" id="syncSection">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v4h-4"/></svg>同期</h3>
+      <p>合言葉を入れると、他の端末でも同じ記録が見られます。</p>
+      <div id="syncUnset">
+        <label class="setlabel" for="syncKeyInput">同期の合言葉</label>
+        <input class="setinput" type="password" id="syncKeyInput" placeholder="自分で決めた合言葉" autocomplete="off" />
+        <div class="row">
+          <button class="btn primary" id="syncSaveBtn">保存して同期する</button>
+        </div>
+      </div>
+      <div id="syncSet" class="hidden">
+        <p class="sync-status" id="syncStatus" aria-live="polite"></p>
+        <div class="row">
+          <button class="btn primary" id="syncNowBtn">今すぐ同期</button>
+          <button class="btn ghost" id="syncStopBtn">同期をやめる</button>
+        </div>
+      </div>
+    </div>
+
     <div class="datasec">
       <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v10m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></svg>バックアップを保存する</h3>
       <p>全記録を1つのファイルに保存します。機種変更の際は、新しい端末で読み込んでください。</p>
@@ -714,13 +784,13 @@
         <textarea id="fSpoiler" placeholder="真相や犯人など、伏せておきたい感想はこちらへ"></textarea>
         <p class="hint">詳細では封印表示され、開封したときだけ読めます。</p>
       </div>
-      <details class="dangerzone hidden" id="formDanger">
-        <summary>この記録を削除する</summary>
-        <div class="dz-body">
+      <div class="dangerzone hidden" id="formDanger">
+        <button type="button" class="dz-toggle" id="formDangerToggle" aria-expanded="false" aria-controls="formDangerBody">この記録を削除する</button>
+        <div class="dz-body hidden" id="formDangerBody">
           <p>削除すると元に戻せません。</p>
           <button type="button" class="btn danger" id="formDeleteBtn">削除する</button>
         </div>
-      </details>
+      </div>
       <div class="sheet-actions">
         <button type="button" class="btn ghost" data-close="form">キャンセル</button>
         <span class="spacer"></span>
@@ -764,6 +834,67 @@
   </div>
 </div>
 
+<!-- 一括変更シート -->
+<div class="overlay" id="bulkOverlay" role="dialog" aria-modal="true" aria-labelledby="bulkEditTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="bulkEditTitle">まとめて変更</h2>
+      <button class="xbtn" data-close="bulk" aria-label="閉じる">✕</button>
+    </div>
+    <p id="bulkEditTarget" style="font-size:14px;line-height:1.8;color:var(--ink-2);margin:4px 0 14px"></p>
+    <div class="field">
+      <label>種別</label>
+      <div class="seg" id="bCatSeg">
+        <button type="button" data-val="" aria-pressed="true">変更しない</button>
+        <button type="button" data-val="madamis" aria-pressed="false">マダミス</button>
+        <button type="button" data-val="story" aria-pressed="false">ストプレ</button>
+        <button type="button" data-val="other" aria-pressed="false">その他</button>
+      </div>
+    </div>
+    <div class="field" id="bRoleField">
+      <label>立場</label>
+      <div class="seg" id="bRoleSeg">
+        <button type="button" data-val="" aria-pressed="true">変更しない</button>
+        <button type="button" data-val="PL" aria-pressed="false">PL</button>
+        <button type="button" data-val="GM" aria-pressed="false">GM</button>
+        <button type="button" data-val="clear" aria-pressed="false">なしにする</button>
+      </div>
+    </div>
+    <div class="field" id="bPlaceField">
+      <label>どこで遊んだか</label>
+      <div class="seg wrap" id="bPlaceSeg">
+        <button type="button" data-val="" aria-pressed="true">変更しない</button>
+        <button type="button" data-val="package" aria-pressed="false">パッケージ</button>
+        <button type="button" data-val="online" aria-pressed="false">オンライン</button>
+        <button type="button" data-val="store" aria-pressed="false">店舗</button>
+        <button type="button" data-val="other" aria-pressed="false">その他</button>
+        <button type="button" data-val="clear" aria-pressed="false">未設定にする</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>ジャンル</label>
+      <label class="checkline">
+        <input type="checkbox" id="bGenreCheck" />
+        <span>ジャンルを変更する</span>
+      </label>
+      <input type="text" id="bGenre" placeholder="例：本格ミステリー" autocomplete="off" disabled />
+      <p class="hint">チェックを入れたときだけ変更します。チェックを入れて空欄のまま適用すると、ジャンルは未設定になります。</p>
+    </div>
+    <div class="field">
+      <label for="bMembers">同卓メンバー（追加のみ）</label>
+      <input type="text" id="bMembers" placeholder="例：Aさん、Bさん" autocomplete="off" />
+      <p class="hint">入力した名前を各記録に追加します。今のメンバーは消えず、同じ名前は重ねて入りません。空欄なら変更しません。</p>
+    </div>
+    <p class="linklimit hidden" id="bulkEditNote">変更する項目が選ばれていません。どれか1つ以上を指定してください。</p>
+    <p class="search-note" id="bulkEditSummary" aria-live="polite"></p>
+    <div class="sheet-actions">
+      <button class="btn ghost" data-close="bulk">やめる</button>
+      <span class="spacer"></span>
+      <button class="btn primary" id="bulkApplyBtn">変更する</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="importFileAlt" accept=".json,application/json" class="hidden" />
 
@@ -785,6 +916,10 @@ var pendingImport = null;      // {records:[...], dups:Set of index}
 var confirmAction = null;
 var formState = { status:"played", category:"madamis", role:"", rating:0, place:"" };
 var formLinks = [];            // 編集中のリンク [{url, label}]（最大5件）
+var selectMode = false;        // 一括変更の選択モード中かどうか
+var selectedMap = {};          // 一括変更で選択中の記録ID（id -> true）
+var bulkView = "played";       // 一括変更パネルを開いたときの一覧ビュー
+var bulkState = { category:"", role:"", place:"", genreOn:false };  // "" は「変更しない」、role/place の "clear" は未設定に戻す
 
 /* ---------- 保存・読込 ---------- */
 function load(){
@@ -796,6 +931,7 @@ function load(){
 function save(){
   try{ localStorage.setItem(LS_KEY, JSON.stringify(records)); }
   catch(e){ toast("保存できませんでした（端末の空き容量をご確認ください）"); }
+  scheduleSync();
 }
 function uid(){
   if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -859,11 +995,11 @@ function normalize(r){
 
 /* ---------- リンク検索の設定（端末内に保存） ---------- */
 var SETTINGS_KEY = "madamis-records:settings";
-var settings = { workerUrl:"", token:"" };
+var settings = { workerUrl:"", token:"", syncKey:"", lastSyncAt:"" };
 function loadSettings(){
   try{
     var raw = localStorage.getItem(SETTINGS_KEY);
-    if(raw){ var o = JSON.parse(raw); if(o){ settings.workerUrl = s(o.workerUrl); settings.token = s(o.token); } }
+    if(raw){ var o = JSON.parse(raw); if(o){ settings.workerUrl = s(o.workerUrl); settings.token = s(o.token); settings.syncKey = s(o.syncKey); settings.lastSyncAt = s(o.lastSyncAt); } }
   }catch(e){}
 }
 function saveSettingsToStore(){
@@ -874,6 +1010,9 @@ function saveSettingsToStore(){
    端末内に保存された設定があれば、そちらを優先する（開発・検証用） */
 var LINK_SEARCH_ENDPOINT = "https://link-search.example.com/search";
 var LINK_SEARCH_TOKEN = "REPLACE_WITH_ACCESS_TOKEN";
+/* 同期機能の有効・無効。false の場合は同期欄自体を表示せず、同期通信も行わない
+   （同期は第3弾で有効化する。それまでは false のまま） */
+var SYNC_ENABLED = false;
 function linkSearchConfig(){
   if(settings.workerUrl.trim() && settings.token.trim())
     return { url: settings.workerUrl.trim(), token: settings.token.trim() };
@@ -966,6 +1105,11 @@ function toast(msg){
   toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
 }
 function byId(id){ for(var i=0;i<records.length;i++) if(records[i].id===id) return records[i]; return null; }
+function visibleRecords(){ return records.slice(); }
+/* 削除はその場で記録を取り除く */
+function removeRecord(id){
+  records = records.filter(function(r){ return r.id !== id; });
+}
 function dupKey(r){ return r.title.trim() + "||" + s(r.playedDate); }
 
 /* ---------- サマリー ---------- */
@@ -985,7 +1129,7 @@ function renderSummary(){
     html += '<span class="stamp cat"><span class="lbl">' + CATS[c] + '</span><b>' + n + '本</b></span>';
   });
   document.getElementById("summary").innerHTML = html;
-  document.getElementById("exportMeta").textContent = "現在の記録：" + records.length + "件（プレイ済み " + played.length + "件／遊びたい " + want.length + "件）";
+  document.getElementById("exportMeta").textContent = "現在の記録：" + (played.length + want.length) + "件（プレイ済み " + played.length + "件／遊びたい " + want.length + "件）";
 }
 
 /* ---------- 一覧 ---------- */
@@ -1021,6 +1165,7 @@ function catBadge(cat){
   return '<span class="badge ' + cat + '">' + icon + CATS[cat] + '</span>';
 }
 function renderList(){
+  updateSelBar();
   if(view !== "played" && view !== "want") return;
   var list = currentList();
   var grid = document.getElementById("cardGrid");
@@ -1052,36 +1197,186 @@ function renderList(){
   }
   empty.classList.add("hidden");
   grid.innerHTML = list.map(function(r){
-    var meta = "";
-    if(r.role) meta += '<span class="rolebadge ' + (r.role==="PL"?"pl":"gm") + '">' + r.role + '</span>';
-    if(r.characterName) meta += '<span>演：' + esc(r.characterName) + '</span>';
-    if(r.members) meta += '<span>同卓：' + esc(r.members) + '</span>';
-    var foot = "";
-    if(r.genre) foot += '<span class="tag">' + esc(r.genre) + '</span>';
-    if(r.playerCount) foot += '<span class="tag">' + esc(r.playerCount) + '</span>';
-    if(r.playTime) foot += '<span class="tag">' + esc(r.playTime) + '</span>';
-    if(r.playedPlace) foot += '<span class="tag">' + PLACES[r.playedPlace] + '</span>';
-    if(r.links && r.links.length) foot += '<span class="tag link">' + (r.links.length > 1 ? 'リンク ' + r.links.length + '件' : '商品ページあり') + '</span>';
-    return '<button type="button" class="card" data-open="' + r.id + '">'
-      + '<span class="card-top">' + catBadge(r.category)
+    /* コンパクト表示：1行目＝タイトル＋日付、2行目＝種別・立場・評価・キャラ等のメタ情報 */
+    var line2 = catBadge(r.category);
+    if(r.role) line2 += '<span class="rolebadge ' + (r.role==="PL"?"pl":"gm") + '">' + r.role + '</span>';
+    if(r.status==="played" && r.rating > 0) line2 += '<span class="stars sm">' + starsHTML(r.rating) + '</span>';
+    var who = "";
+    if(r.characterName) who += '演：' + esc(r.characterName);
+    if(r.members) who += (who ? '　' : '') + '同卓：' + esc(r.members);
+    if(who) line2 += '<span class="card-who">' + who + '</span>';
+    var tags = "";
+    if(r.genre) tags += '<span class="tag">' + esc(r.genre) + '</span>';
+    if(r.playedPlace) tags += '<span class="tag">' + PLACES[r.playedPlace] + '</span>';
+    if(r.links && r.links.length) tags += '<span class="tag link">' + (r.links.length > 1 ? 'リンク ' + r.links.length + '件' : '商品ページあり') + '</span>';
+    if(tags) line2 += '<span class="card-tags">' + tags + '</span>';
+    if(r.spoilerImpressions) line2 += '<span class="seal-inline" title="ネタバレ感想あり">封</span>';
+    var isSel = selectMode && !!selectedMap[r.id];
+    return '<button type="button" class="card' + (isSel ? ' selected' : '') + '" data-open="' + r.id + '"'
+      + (selectMode ? ' aria-pressed="' + (isSel ? 'true' : 'false') + '"' : '') + '>'
+      + '<span class="card-top">' + (selectMode ? '<span class="card-check" aria-hidden="true">✓</span>' : '')
+      + '<span class="card-title">' + esc(r.title) + '</span>'
       + '<span class="card-date">' + esc(fmtDate(r.playedDate)) + '</span></span>'
-      + '<h3>' + esc(r.title) + '</h3>'
-      + (meta ? '<span class="card-meta">' + meta + '</span>' : '')
-      + (r.status==="played" ? '<span class="stars">' + starsHTML(r.rating) + '</span>' : '')
-      + (r.impressions ? '<span class="card-excerpt">' + esc(r.impressions) + '</span>' : '')
-      + (foot ? '<span class="card-foot">' + foot + '</span>' : '')
-      + (r.spoilerImpressions ? '<span class="seal-mini">封</span>' : '')
+      + '<span class="card-line2">' + line2 + '</span>'
       + '</button>';
   }).join("");
   Array.prototype.forEach.call(grid.querySelectorAll("[data-open]"), function(el){
-    el.addEventListener("click", function(){ showDetail(el.getAttribute("data-open")); });
+    el.addEventListener("click", function(){
+      var id = el.getAttribute("data-open");
+      if(selectMode) toggleSelect(id);
+      else showDetail(id);
+    });
   });
 }
 function renderAll(){ renderSummary(); renderList(); }
 
+/* ---------- 一括変更（選択モード） ---------- */
+function selectedCount(){
+  var n = 0;
+  for(var k in selectedMap) if(selectedMap[k]) n++;
+  return n;
+}
+function updateSelBar(){
+  var bar = document.getElementById("selBar");
+  if(!bar) return;
+  bar.classList.toggle("hidden", !selectMode);
+  document.getElementById("selCount").textContent = selectedCount() + "件を選択中";
+  document.getElementById("selEditBtn").disabled = selectedCount() === 0;
+  document.getElementById("bulkModeBtn").classList.toggle("hidden", selectMode);
+}
+function setSelectMode(on){
+  selectMode = on;
+  if(!on) selectedMap = {};
+  renderList();
+}
+function toggleSelect(id){
+  if(selectedMap[id]) delete selectedMap[id];
+  else selectedMap[id] = true;
+  renderList();
+}
+document.getElementById("bulkModeBtn").addEventListener("click", function(){ setSelectMode(true); });
+document.getElementById("selExitBtn").addEventListener("click", function(){ setSelectMode(false); });
+document.getElementById("selClearBtn").addEventListener("click", function(){
+  selectedMap = {};
+  renderList();
+});
+document.getElementById("selAllBtn").addEventListener("click", function(){
+  /* 対象は検索・種別絞り込みで「表示中」の記録だけ */
+  currentList().forEach(function(r){ selectedMap[r.id] = true; });
+  renderList();
+});
+document.getElementById("selEditBtn").addEventListener("click", openBulkPanel);
+
+/* 一括変更パネル：各項目は初期「変更しない」。指定した項目だけを適用する */
+function bindBulkSeg(id, key){
+  var el = document.getElementById(id);
+  Array.prototype.forEach.call(el.querySelectorAll("button"), function(b){
+    b.addEventListener("click", function(){
+      bulkState[key] = b.getAttribute("data-val");
+      setSeg(el, bulkState[key]);
+      refreshBulkApply();
+    });
+  });
+}
+bindBulkSeg("bCatSeg", "category");
+bindBulkSeg("bRoleSeg", "role");
+bindBulkSeg("bPlaceSeg", "place");
+document.getElementById("bGenreCheck").addEventListener("change", function(){
+  bulkState.genreOn = this.checked;
+  document.getElementById("bGenre").disabled = !this.checked;
+  if(this.checked) document.getElementById("bGenre").focus();
+  refreshBulkApply();
+});
+document.getElementById("bGenre").addEventListener("input", refreshBulkApply);
+document.getElementById("bMembers").addEventListener("input", refreshBulkApply);
+function bulkSpecifiedFields(){
+  var fields = [];
+  if(bulkState.category) fields.push("種別");
+  if(bulkView === "played" && bulkState.role) fields.push("立場");
+  if(bulkView === "played" && bulkState.place) fields.push("どこで遊んだか");
+  if(bulkState.genreOn) fields.push("ジャンル");
+  if(document.getElementById("bMembers").value.trim()) fields.push("同卓メンバー");
+  return fields;
+}
+function refreshBulkApply(){
+  var fields = bulkSpecifiedFields();
+  var btn = document.getElementById("bulkApplyBtn");
+  btn.disabled = !fields.length;
+  btn.textContent = selectedCount() + "件の記録を変更する";
+  document.getElementById("bulkEditNote").classList.toggle("hidden", fields.length > 0);
+  document.getElementById("bulkEditSummary").textContent = fields.length
+    ? "変更する項目：" + fields.join("・") + "（それ以外は今のまま残ります）" : "";
+}
+function openBulkPanel(){
+  if(!selectedCount()) return;
+  bulkView = view;
+  bulkState = { category:"", role:"", place:"", genreOn:false };
+  setSeg(document.getElementById("bCatSeg"), "");
+  setSeg(document.getElementById("bRoleSeg"), "");
+  setSeg(document.getElementById("bPlaceSeg"), "");
+  document.getElementById("bGenreCheck").checked = false;
+  var bg = document.getElementById("bGenre");
+  bg.value = ""; bg.disabled = true;
+  document.getElementById("bMembers").value = "";
+  /* 立場と場所はプレイ済み一覧のときだけ出す */
+  document.getElementById("bRoleField").classList.toggle("hidden", bulkView !== "played");
+  document.getElementById("bPlaceField").classList.toggle("hidden", bulkView !== "played");
+  document.getElementById("bulkEditTarget").textContent =
+    "選択中の " + selectedCount() + " 件の記録を変更します。「変更しない」のままの項目は、そのまま残ります。";
+  refreshBulkApply();
+  openOverlay("bulkOverlay");
+}
+function splitMembers(str){
+  return s(str).split(/[、,，・\/\n]+/).map(function(x){ return x.trim(); }).filter(function(x){ return x; });
+}
+/* 既存メンバーはそのまま残し、未登録の名前だけを末尾に足す（重複は加えない） */
+function mergeMembers(existing, names){
+  var cur = splitMembers(existing);
+  var seen = {};
+  cur.forEach(function(n){ seen[n] = true; });
+  var added = false;
+  names.forEach(function(n){
+    if(!seen[n]){ cur.push(n); seen[n] = true; added = true; }
+  });
+  if(!added) return existing;
+  return cur.join("、");
+}
+document.getElementById("bulkApplyBtn").addEventListener("click", function(){
+  if(!bulkSpecifiedFields().length) return;
+  var genreVal = document.getElementById("bGenre").value.trim();
+  var memberNames = splitMembers(document.getElementById("bMembers").value);
+  var changed = 0;
+  for(var id in selectedMap){
+    if(!selectedMap[id]) continue;
+    var r = byId(id); if(!r) continue;
+    var dirty = false;
+    if(bulkState.category && r.category !== bulkState.category){ r.category = bulkState.category; dirty = true; }
+    if(bulkView === "played" && bulkState.role){
+      var rv = bulkState.role === "clear" ? "" : bulkState.role;
+      if(r.role !== rv){ r.role = rv; dirty = true; }
+    }
+    if(bulkView === "played" && bulkState.place){
+      var pv = bulkState.place === "clear" ? "" : bulkState.place;
+      if(r.playedPlace !== pv){ r.playedPlace = pv; dirty = true; }
+    }
+    if(bulkState.genreOn && r.genre !== genreVal){ r.genre = genreVal; dirty = true; }
+    if(memberNames.length){
+      var merged = mergeMembers(r.members, memberNames);
+      if(merged !== r.members){ r.members = merged; dirty = true; }
+    }
+    if(dirty) changed++;
+  }
+  closeOverlay("bulkOverlay");
+  setSelectMode(false);
+  if(changed) save();
+  renderAll();
+  toast(changed ? changed + "件の記録を変更しました" : "変更はありませんでした（すでに同じ内容でした）");
+});
+
 /* ---------- ビュー切替 ---------- */
 function setView(v){
   view = v;
+  if(selectMode){ selectMode = false; selectedMap = {}; }
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
     t.setAttribute("aria-selected", t.getAttribute("data-view")===v ? "true" : "false");
   });
@@ -1117,8 +1412,28 @@ function closeOverlay(id){
   if(!document.querySelector(".overlay.open")) document.body.style.overflow = "";
 }
 function fieldRow(k, v){
-  if(!v) return "";
+  if(!v) return '<div><div class="k">' + k + '</div><div class="v unset">未設定</div></div>';
   return '<div><div class="k">' + k + '</div><div class="v">' + esc(v) + '</div></div>';
+}
+function fieldRowHTML(k, html){
+  return '<div><div class="k">' + k + '</div><div class="v">' + html + '</div></div>';
+}
+/* 削除エリアの折り畳み（ボタンで開閉する） */
+function bindDangerToggle(toggleId, bodyId){
+  var t = document.getElementById(toggleId);
+  var b = document.getElementById(bodyId);
+  if(!t || !b) return;
+  t.addEventListener("click", function(){
+    var open = t.getAttribute("aria-expanded") === "true";
+    t.setAttribute("aria-expanded", open ? "false" : "true");
+    b.classList.toggle("hidden", open);
+  });
+}
+function resetDangerToggle(toggleId, bodyId){
+  var t = document.getElementById(toggleId);
+  var b = document.getElementById(bodyId);
+  if(t) t.setAttribute("aria-expanded", "false");
+  if(b) b.classList.add("hidden");
 }
 function showDetail(id){
   var r = byId(id); if(!r) return;
@@ -1143,21 +1458,24 @@ function renderDetailPage(r){
   rows += fieldRow("種別", CATS[r.category]);
   rows += fieldRow("立場", r.role);
   rows += fieldRow("演じたキャラ", r.characterName);
+  rows += fieldRow("どこで遊んだか", r.playedPlace ? PLACES[r.playedPlace] : "");
   rows += fieldRow("ジャンル", r.genre);
   rows += fieldRow("同卓メンバー", r.members);
   rows += fieldRow("対応人数", r.playerCount);
   rows += fieldRow("プレイ時間", r.playTime);
-  rows += fieldRow("遊んだ場所", r.playedPlace ? PLACES[r.playedPlace] : "");
+  rows += fieldRowHTML("評価", r.rating > 0
+    ? '<span class="stars">' + starsHTML(r.rating) + '</span>'
+    : '<span class="unset">未設定</span>');
   var spoiler = "";
-  if(r.spoilerImpressions){
-    if(spoilerOpen){
-      spoiler = '<div class="detail-note"><div class="k">ネタバレ感想</div><div class="body">' + esc(r.spoilerImpressions) + '</div></div>';
-    }else{
-      spoiler = '<div class="detail-note"><div class="k">ネタバレ感想</div>'
-        + '<div class="spoiler-sealed"><span class="stamp-seal">封印</span>'
-        + '<p>ネタバレを含みます。</p>'
-        + '<button type="button" class="btn small danger" id="unsealBtn">封印を解いて読む</button></div></div>';
-    }
+  if(!r.spoilerImpressions){
+    spoiler = '<div class="detail-note"><div class="k">ネタバレ感想</div><div class="body unset">未設定</div></div>';
+  }else if(spoilerOpen){
+    spoiler = '<div class="detail-note"><div class="k">ネタバレ感想</div><div class="body">' + esc(r.spoilerImpressions) + '</div></div>';
+  }else{
+    spoiler = '<div class="detail-note"><div class="k">ネタバレ感想</div>'
+      + '<div class="spoiler-sealed"><span class="stamp-seal">封印</span>'
+      + '<p>ネタバレを含みます。</p>'
+      + '<button type="button" class="btn small danger" id="unsealBtn">封印を解いて読む</button></div></div>';
   }
   var moveBtn = r.status==="want"
     ? '<button type="button" class="btn gold" id="detailMoveBtn">プレイ済みに移動</button>' : "";
@@ -1173,7 +1491,7 @@ function renderDetailPage(r){
         }).join("")
       + '</div>';
   }else{
-    linksHtml += '<p style="margin:0;font-size:13.5px;color:var(--ink-2);line-height:1.7">まだリンクが登録されていません。</p>';
+    linksHtml += '<p class="unset" style="margin:0;font-size:14.5px">未設定</p>';
   }
   linksHtml += '<div style="margin-top:10px">'
     + '<button type="button" class="btn small" id="detailFindBtn">'
@@ -1183,16 +1501,22 @@ function renderDetailPage(r){
   document.getElementById("detailBody").innerHTML =
     '<h2 class="detail-title">' + esc(r.title) + '</h2>'
     + '<div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">' + catBadge(r.category)
-    + (r.status==="played" ? '<span class="stars">' + starsHTML(r.rating) + '</span>' : '<span class="tag">遊びたいリスト</span>')
+    + (r.status==="want" ? '<span class="tag">遊びたいリスト</span>' : '')
     + '</div>'
     + '<div class="detail-grid">' + rows + '</div>'
     + linksHtml
-    + (r.impressions ? '<div class="detail-note"><div class="k">感想</div><div class="body">' + esc(r.impressions) + '</div></div>' : '')
+    + '<div class="detail-note"><div class="k">感想</div>'
+    + (r.impressions
+      ? '<div class="body">' + esc(r.impressions) + '</div>'
+      : '<div class="body unset">未設定</div>')
+    + '</div>'
     + spoiler
     + '<div class="sheet-actions">' + moveBtn + '</div>'
-    + '<details class="dangerzone"><summary>この記録を削除する</summary>'
-    + '<div class="dz-body"><p>削除すると元に戻せません。</p>'
-    + '<button type="button" class="btn danger" id="detailDeleteBtn">削除する</button></div></details>';
+    + '<div class="dangerzone">'
+    + '<button type="button" class="dz-toggle" id="detailDangerToggle" aria-expanded="false" aria-controls="detailDangerBody">この記録を削除する</button>'
+    + '<div class="dz-body hidden" id="detailDangerBody"><p>削除すると元に戻せません。</p>'
+    + '<button type="button" class="btn danger" id="detailDeleteBtn">削除する</button></div></div>';
+  bindDangerToggle("detailDangerToggle", "detailDangerBody");
   var un = document.getElementById("unsealBtn");
   if(un) un.addEventListener("click", function(){ spoilerOpen = true; renderDetailPage(r); });
   var fb = document.getElementById("detailFindBtn");
@@ -1211,7 +1535,7 @@ function renderDetailPage(r){
   });
   document.getElementById("detailDeleteBtn").addEventListener("click", function(){
     askConfirm("「" + r.title + "」の記録を削除しますか？この操作は取り消せません。", function(){
-      records = records.filter(function(x){ return x.id !== r.id; });
+      removeRecord(r.id);
       detailId = null;
       save(); backToList(); renderAll(); toast("記録を削除しました");
     });
@@ -1336,7 +1660,7 @@ function openForm(r){
   document.getElementById("formCandArea").innerHTML = "";
   var fd = document.getElementById("formDanger");
   fd.classList.toggle("hidden", !r);
-  fd.removeAttribute("open");
+  resetDangerToggle("formDangerToggle", "formDangerBody");
   document.getElementById("fImp").value = r ? r.impressions : "";
   document.getElementById("fSpoiler").value = r ? r.spoilerImpressions : "";
   openOverlay("formOverlay");
@@ -1389,11 +1713,12 @@ document.getElementById("recordForm").addEventListener("submit", function(ev){
   if(view !== data.status && view !== "data") setView(data.status);
   renderAll();
 });
+bindDangerToggle("formDangerToggle", "formDangerBody");
 document.getElementById("addBtn").addEventListener("click", function(){ openForm(null); });
 document.getElementById("formDeleteBtn").addEventListener("click", function(){
   var r = byId(editingId); if(!r) return;
   askConfirm("「" + r.title + "」の記録を削除しますか？この操作は取り消せません。", function(){
-    records = records.filter(function(x){ return x.id !== r.id; });
+    removeRecord(r.id);
     save(); closeOverlay("formOverlay");
     if(view === "detail"){ detailId = null; backToList(); }
     renderAll(); toast("記録を削除しました");
@@ -1408,7 +1733,8 @@ document.getElementById("emptyImportBtn").addEventListener("click", function(){
 Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function(b){
   b.addEventListener("click", function(){
     var which = b.getAttribute("data-close");
-    closeOverlay(which==="form" ? "formOverlay" : which==="import" ? "importOverlay" : "confirmOverlay");
+    var map = { form:"formOverlay", import:"importOverlay", bulk:"bulkOverlay" };
+    closeOverlay(map[which] || "confirmOverlay");
   });
 });
 Array.prototype.forEach.call(document.querySelectorAll(".overlay"), function(ov){
@@ -1436,7 +1762,7 @@ document.getElementById("confirmOkBtn").addEventListener("click", function(){
   if(confirmAction){ var a = confirmAction; confirmAction = null; a(); }
 });
 
-/* ---------- バックアップ保存（ファイル形式は従来どおり） ---------- */
+/* ---------- バックアップ保存（ファイル形式はv2のまま） ---------- */
 function download(name, text, type){
   var blob = new Blob([text], { type: type || "application/json;charset=utf-8" });
   var url = URL.createObjectURL(blob);
@@ -1450,20 +1776,20 @@ document.getElementById("exportBtn").addEventListener("click", function(){
     app: "madamis-records",
     version: 2,
     exportedAt: new Date().toISOString(),
-    records: records.map(function(r){
+    records: visibleRecords().map(function(r){
       return {
-        title:r.title, playedDate:r.playedDate, category:r.category, characterName:r.characterName,
+        id:r.id, title:r.title, playedDate:r.playedDate, category:r.category, characterName:r.characterName,
         role:r.role, rating:r.rating, impressions:r.impressions, spoilerImpressions:r.spoilerImpressions,
         members:r.members, genre:r.genre, playerCount:r.playerCount, playTime:r.playTime,
         playedPlace:r.playedPlace,
-        links:r.links, status:r.status
+        links:r.links, status:r.status, createdAt:r.createdAt
       };
     })
   };
   var d = new Date();
   var pad = function(n){ return (n<10?"0":"") + n; };
   download("madamis-records-" + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + ".json", JSON.stringify(out, null, 2));
-  toast(records.length + "件のバックアップを保存しました");
+  toast(visibleRecords().length + "件のバックアップを保存しました");
 });
 
 /* ---------- バックアップから復元（旧形式・新形式の両対応） ---------- */
@@ -1520,10 +1846,11 @@ document.getElementById("importConfirmBtn").addEventListener("click", function()
   if(!pendingImport) return;
   var skip = document.getElementById("skipDupCheck").checked;
   var added = 0, skipped = 0;
+  var addedRecords = [];
   pendingImport.records.forEach(function(r, i){
     if(skip && pendingImport.dupFlags[i]){ skipped++; return; }
     r.id = uid(); r.createdAt = new Date().toISOString();
-    records.push(r); added++;
+    records.push(r); addedRecords.push(r); added++;
   });
   pendingImport = null;
   save(); closeOverlay("importOverlay"); renderAll();
@@ -1531,6 +1858,7 @@ document.getElementById("importConfirmBtn").addEventListener("click", function()
     '<span class="ok">' + added + '件を読み込みました。</span>'
     + (skipped ? ' 重複 ' + skipped + '件は読み込みませんでした。' : '');
   toast(added + "件を読み込みました");
+  maybeAutoLinkSearch(addedRecords);
 });
 
 /* ---------- テキストからまとめて追加 ---------- */
@@ -1577,7 +1905,11 @@ document.getElementById("bulkBtn").addEventListener("click", function(){
       + skipped.map(function(sx){ return '<li>「' + esc(sx.line) + '」— ' + esc(sx.reason) + '</li>'; }).join("") + '</ul>';
   }
   report.innerHTML = html;
-  if(added.length){ document.getElementById("bulkText").value = ""; toast(added.length + "件を追加しました"); }
+  if(added.length){
+    document.getElementById("bulkText").value = "";
+    toast(added.length + "件を追加しました");
+    maybeAutoLinkSearch(added);
+  }
 });
 document.getElementById("bulkClearBtn").addEventListener("click", function(){
   document.getElementById("bulkText").value = "";
@@ -1586,18 +1918,24 @@ document.getElementById("bulkClearBtn").addEventListener("click", function(){
 
 /* ---------- 全削除 ---------- */
 document.getElementById("wipeBtn").addEventListener("click", function(){
-  if(!records.length){ toast("記録がありません"); return; }
-  askConfirm("この端末に保存された全" + records.length + "件の記録を削除しますか？先にバックアップを保存していない場合、元に戻せません。", function(){
-    records = []; save(); renderAll(); toast("すべての記録を削除しました");
+  var vis = visibleRecords();
+  if(!vis.length){ toast("記録がありません"); return; }
+  askConfirm("この端末に保存された全" + vis.length + "件の記録を削除しますか？先にバックアップを保存していない場合、元に戻せません。", function(){
+    records = [];
+    save(); renderAll(); toast("すべての記録を削除しました");
   });
 });
 
-/* ---------- リンクの一括検索 ---------- */
+/* ---------- リンクの一括検索（画面遷移に紐付けず裏で継続する） ---------- */
 var bulkProposals = [];   // {recordId, title, candidates, ord}
 var bulkFailures = [];    // {title, reason}
 var bulkEmpty = 0;        // 候補が1件も見つからなかった件数
 var bulkRunning = false;
 var bulkStop = false;
+var bulkDone = 0;         // 処理が終わった件数
+var bulkTotalCount = 0;   // 対象の総件数
+var bulkLabel = "";       // 進捗表示に出す区分（例：追加した記録）
+var bulkQueue = [];       // 実行中に来た追加の対象 [{targets, label}]
 function bulkTargets(){
   var inc = document.getElementById("bulkIncludeLinked").checked;
   return records.filter(function(r){ return inc || !(r.links && r.links.length); });
@@ -1607,6 +1945,25 @@ function updateBulkTarget(){
   document.getElementById("bulkTargetCount").textContent = "対象は " + n + " 件です";
   document.getElementById("bulkRunBtn").disabled = bulkRunning || n === 0;
 }
+/* 進捗表示：データ画面の進捗バーと、画面上部の常時表示の両方を更新する。
+   どちらの画面にいても処理は止まらない（表示要素が隠れていても更新し続ける） */
+function updateBulkUI(){
+  var gp = document.getElementById("globalProgress");
+  if(bulkRunning){
+    gp.classList.remove("hidden");
+    document.getElementById("globalProgressText").textContent =
+      "リンク検索中 " + bulkDone + "/" + bulkTotalCount + (bulkLabel ? "（" + bulkLabel + "）" : "");
+    document.getElementById("bulkProgress").classList.remove("hidden");
+    document.getElementById("bulkProgressText").textContent =
+      bulkTotalCount + "件中 " + Math.min(bulkDone + 1, bulkTotalCount) + "件目を処理中…（完了 " + bulkDone + " / " + bulkTotalCount + " 件）";
+    document.getElementById("bulkProgressBar").style.width =
+      (bulkTotalCount ? Math.round((bulkDone / bulkTotalCount) * 100) : 0) + "%";
+  }else{
+    gp.classList.add("hidden");
+    document.getElementById("bulkProgress").classList.add("hidden");
+  }
+}
+document.getElementById("globalProgress").addEventListener("click", function(){ setView("data"); });
 document.getElementById("bulkIncludeLinked").addEventListener("change", updateBulkTarget);
 document.getElementById("bulkStopBtn").addEventListener("click", function(){ bulkStop = true; });
 document.getElementById("bulkRunBtn").addEventListener("click", function(){
@@ -1614,20 +1971,22 @@ document.getElementById("bulkRunBtn").addEventListener("click", function(){
   if(!isConfigured()){ toast("リンク検索は準備中です"); return; }
   var targets = bulkTargets();
   if(!targets.length) return;
+  startBulkLinkSearch(targets, "");
+});
+/* 一括リンク検索の本体。同時に3件まで並行して探し、終わったら自動で反映する。
+   実行中に別の対象が来たらキューに入れ、終わり次第続けて処理する */
+function startBulkLinkSearch(targets, label){
+  targets = (targets || []).filter(function(r){ return r && byId(r.id); });
+  if(!targets.length || !isConfigured()) return false;
+  if(bulkRunning){ bulkQueue.push({ targets: targets, label: label || "" }); return true; }
   bulkRunning = true; bulkStop = false; bulkProposals = []; bulkFailures = []; bulkEmpty = 0;
+  bulkDone = 0; bulkTotalCount = targets.length; bulkLabel = label || "";
   document.getElementById("bulkResults").innerHTML = "";
-  document.getElementById("bulkProgress").classList.remove("hidden");
-  document.getElementById("bulkProgressBar").style.width = "0%";
   updateBulkTarget();
-  /* 同時に3件まで並行して探す */
-  var total = targets.length, next = 0, done = 0, active = 0, finished = false;
-  function showProgress(){
-    document.getElementById("bulkProgressText").textContent = "探しています… " + done + " / " + total + " 件";
-    document.getElementById("bulkProgressBar").style.width = Math.round((done / total) * 100) + "%";
-  }
+  var total = targets.length, next = 0, active = 0, finished = false;
   function maybeFinish(){
     if(finished) return;
-    if(done >= total || (bulkStop && active === 0)){
+    if(bulkDone >= total || (bulkStop && active === 0)){
       finished = true;
       bulkProposals.sort(function(a, b){ return a.ord - b.ord; });
       finishBulkSearch();
@@ -1643,19 +2002,19 @@ document.getElementById("bulkRunBtn").addEventListener("click", function(){
         }).catch(function(err){
           bulkFailures.push({ title: r.title, reason: err.message });
         }).then(function(){
-          active--; done++; showProgress(); pump(); maybeFinish();
+          active--; bulkDone++; updateBulkUI(); pump(); maybeFinish();
         });
       })(targets[next], next);
       next++;
     }
     maybeFinish();
   }
-  showProgress();
+  updateBulkUI();
   pump();
-});
+  return true;
+}
 function finishBulkSearch(){
   bulkRunning = false;
-  document.getElementById("bulkProgress").classList.add("hidden");
   /* 確認ステップなし：各記録についてスコア最上位の候補をそのまま反映する。
      未登録の記録には追加、探し直し対象にした登録済みの記録は先頭リンクを置き換える。
      最上位候補が既存リンクと重複する記録はスキップする */
@@ -1682,18 +2041,167 @@ function finishBulkSearch(){
   if(updated) save();
   renderAll();
   updateBulkTarget();
+  updateBulkUI();
   document.getElementById("bulkResults").innerHTML =
     '<p class="search-note">' + (bulkStop ? "途中で止めました。ここまでに見つかった分を反映しました。" : "検索が終わり、見つかった候補を反映しました。") + '</p>'
     + '<p class="search-note">反映した記録：<b>' + updated + '件</b>／候補が見つからなかった記録：<b>' + notFound + '件</b>／反映しなかった記録：<b>' + skipped + '件</b></p>';
-  bulkProposals = []; bulkFailures = []; bulkEmpty = 0;
+  bulkProposals = []; bulkFailures = []; bulkEmpty = 0; bulkLabel = "";
   if(updated) toast(updated + "件のリンクを反映しました");
+  /* 実行中にキューへ入った対象があれば続けて処理する */
+  if(bulkQueue.length){
+    var nxt = bulkQueue.shift();
+    startBulkLinkSearch(nxt.targets, nxt.label);
+  }
 }
+/* 一括作成（テキスト追加・バックアップ復元）で増えた記録へのリンク自動反映。
+   リンク検索が未設定の場合は静かにスキップする */
+function maybeAutoLinkSearch(list){
+  if(!list || !list.length) return;
+  if(!isConfigured()) return;
+  var targets = list.filter(function(r){ return r && !(r.links && r.links.length); });
+  if(!targets.length) return;
+  if(startBulkLinkSearch(targets, "追加した記録")) toast("追加した記録のリンクを探しています");
+}
+
+/* ---------- データ同期（v3形式・記録ごとに新しい方を採用） ---------- */
+var syncRunning = false;
+var syncTimer = null;
+var syncSuppress = false;   // 同期処理中の保存では再スケジュールしない
+function syncBaseUrl(){
+  var raw = "";
+  if(settings.workerUrl && settings.workerUrl.trim()) raw = settings.workerUrl.trim();
+  else raw = s(LINK_SEARCH_ENDPOINT).trim();
+  if(!raw || raw.indexOf("example.") !== -1) return null;
+  return raw.replace(/\/+$/, "").replace(/\/search$/i, "");
+}
+function syncAvailable(){
+  return SYNC_ENABLED && !!syncBaseUrl() && !!(settings.syncKey && settings.syncKey.trim());
+}
+function scheduleSync(){
+  if(syncSuppress || !syncAvailable()) return;
+  if(syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(function(){ syncTimer = null; doSync(false); }, 3000);
+}
+function fmtDateTime(iso){
+  var d = new Date(iso);
+  if(isNaN(d.getTime())) return "";
+  var pad = function(n){ return (n < 10 ? "0" : "") + n; };
+  return d.getFullYear() + "/" + pad(d.getMonth() + 1) + "/" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+function renderSyncUI(){
+  var sec = document.getElementById("syncSection");
+  if(!sec) return;
+  if(!SYNC_ENABLED){ sec.classList.add("hidden"); return; }
+  sec.classList.remove("hidden");
+  var has = !!(settings.syncKey && settings.syncKey.trim());
+  document.getElementById("syncUnset").classList.toggle("hidden", has);
+  document.getElementById("syncSet").classList.toggle("hidden", !has);
+  if(has){
+    document.getElementById("syncStatus").textContent = syncRunning
+      ? "同期中…"
+      : (settings.lastSyncAt ? "最終同期：" + fmtDateTime(settings.lastSyncAt) : "まだ同期していません");
+    document.getElementById("syncNowBtn").disabled = syncRunning;
+  }
+}
+/* 記録ごとに updatedAt が新しい方を採用して混ぜる（削除印つきの記録も含む） */
+function mergeRecords(local, remote){
+  var map = {};
+  function consider(r){
+    var ex = map[r.id];
+    if(!ex || s(r.updatedAt) > s(ex.updatedAt)) map[r.id] = r;
+  }
+  local.forEach(consider);
+  remote.forEach(consider);
+  var out = [];
+  for(var k in map) out.push(map[k]);
+  out.sort(function(a, b){ return s(b.createdAt).localeCompare(s(a.createdAt)); });
+  return out;
+}
+function doSync(manual){
+  if(syncRunning) return Promise.resolve(false);
+  if(!syncAvailable()){
+    if(manual) toast("同期できませんでした");
+    return Promise.resolve(false);
+  }
+  syncRunning = true;
+  renderSyncUI();
+  var base = syncBaseUrl();
+  var key = settings.syncKey.trim();
+  function getRemote(){
+    return fetch(base + "/sync", { method: "GET", headers: { "X-Sync-Key": key } })
+      .then(function(res){
+        if(!res.ok) throw new Error("sync get " + res.status);
+        return res.json().catch(function(){ return null; });
+      })
+      .then(function(data){
+        var arr = (data && Array.isArray(data.records)) ? data.records : [];
+        return arr.map(normalize).filter(function(r){ return r.title; });
+      });
+  }
+  function putRemote(){
+    return fetch(base + "/sync", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-Sync-Key": key },
+      body: JSON.stringify({ version: 3, updatedAt: new Date().toISOString(), records: records })
+    });
+  }
+  var attempts = 0;
+  function run(){
+    return getRemote().then(function(remote){
+      var merged = mergeRecords(records, remote);
+      syncSuppress = true;
+      records = merged;
+      save();
+      syncSuppress = false;
+      renderAll();
+      return putRemote().then(function(res){
+        if(res.status === 409 && attempts < 2){ attempts++; return run(); }
+        if(!res.ok) throw new Error("sync put " + res.status);
+        return true;
+      });
+    });
+  }
+  return run().then(function(){
+    settings.lastSyncAt = new Date().toISOString();
+    saveSettingsToStore();
+    syncRunning = false;
+    renderSyncUI();
+    if(manual) toast("同期しました");
+    return true;
+  }).catch(function(){
+    /* 通信失敗時は静かに失敗し、手元データで使い続ける */
+    syncSuppress = false;
+    syncRunning = false;
+    renderSyncUI();
+    if(manual) toast("同期できませんでした");
+    return false;
+  });
+}
+document.getElementById("syncSaveBtn").addEventListener("click", function(){
+  var v = document.getElementById("syncKeyInput").value.trim();
+  if(!v){ toast("合言葉を入力してください"); return; }
+  settings.syncKey = v;
+  saveSettingsToStore();
+  document.getElementById("syncKeyInput").value = "";
+  renderSyncUI();
+  doSync(true);
+});
+document.getElementById("syncNowBtn").addEventListener("click", function(){ doSync(true); });
+document.getElementById("syncStopBtn").addEventListener("click", function(){
+  settings.syncKey = "";
+  settings.lastSyncAt = "";
+  saveSettingsToStore();
+  renderSyncUI();
+  toast("同期をやめました");
+});
 /* ---------- 起動 ---------- */
 load();
 loadSettings();
 updateBulkTarget();
+renderSyncUI();
 renderAll();
 setView("played");
+if(syncAvailable()) setTimeout(function(){ doSync(false); }, 800);
 })();
 </script>
 </body>
