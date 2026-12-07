@@ -176,8 +176,8 @@
   @media (max-width:560px){ .tab{ font-size:var(--fs-md); } .tab svg{ width:16px; height:16px; } }
 
   /* ---------- ツールバー ---------- */
-  /* ツールバー: モバイルは 検索=全幅1行 / 並び替え+追加+まとめて変更=均等幅1行 */
-  .toolbar{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; align-items:stretch; }
+  /* ツールバー: モバイルは 検索=全幅1行 / 並び替え+追加=1行 */
+  .toolbar{ display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:stretch; }
   .searchbox{ position:relative; grid-column:1 / -1; min-width:0; }
   .searchbox svg{ position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:var(--ink-3); pointer-events:none; }
   .searchbox input{
@@ -190,9 +190,9 @@
     white-space:nowrap; text-overflow:clip;
   }
   .toolbar .btn{ width:100%; padding-left:4px; padding-right:4px; white-space:nowrap; flex-wrap:nowrap; }
-  /* モバイル(390px想定): 並び替え/追加/まとめて変更 を1行・同高・全文表示 */
+  /* モバイル(390px想定): 並び替え/追加 を1行・同高・全文表示 */
   @media (max-width:719px){
-    .toolbar{ grid-template-columns:1.18fr .92fr 1.18fr; gap:6px; }
+    .toolbar{ grid-template-columns:1fr 1.15fr; gap:6px; }
     .sortbox select{ font-size:var(--fs-sm); padding:6px 2px 6px 6px; letter-spacing:-.02em; }
     .toolbar .btn{ font-size:var(--fs-sm); padding:6px 2px; gap:3px; letter-spacing:-.02em; }
     .toolbar .btn svg{ width:14px; height:14px; }
@@ -299,6 +299,12 @@
   }
   .card.selected{ border-color:var(--enji); box-shadow:0 0 0 1.5px var(--enji), 0 2px 8px rgba(62,42,18,.08); background:var(--chip); }
   .card.selected .card-check{ background:var(--enji); border-color:var(--enji); color:#fff; }
+  /* チェックボックス常時表示：実物のinputを透明にして重ね、見た目は .card-check が担う */
+  .card{ cursor:pointer; }
+  .card-checkwrap{ position:relative; flex:none; width:24px; height:24px; display:inline-flex; cursor:pointer; }
+  .card-checkinput{ position:absolute; inset:0; width:24px; height:24px; margin:0; opacity:0; cursor:pointer; }
+  .card-checkinput:checked + .card-check{ background:var(--enji); border-color:var(--enji); color:#fff; }
+  .card-checkinput:focus-visible + .card-check{ outline:2px solid var(--gold); outline-offset:2px; }
   .field label.checkline{ display:flex; font-size:var(--fs-md); letter-spacing:0; color:var(--ink); }
   #bulkOverlay input[type="text"]:disabled{ opacity:.45; }
 
@@ -545,7 +551,6 @@
   @keyframes gpPulse{ 0%,100%{ opacity:1; } 50%{ opacity:.35; } }
   @media (prefers-reduced-motion: reduce){ .global-progress .gp-dot{ animation:none; } }
   .global-progress .gp-go{ margin-left:auto; color:var(--ink-2); font-size:var(--fs-sm); flex:none; font-weight:400; }
-  .sync-status{ font-size:var(--fs-md); color:var(--ink-2); margin:0 0 12px; line-height:1.7; }
   .hidden{ display:none !important; }
 </style>
 </head>
@@ -606,10 +611,6 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span id="addBtnLabel">記録を追加</span>
       </button>
-      <button class="btn" id="bulkModeBtn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="4" height="4" rx="1"/><path d="m5 6 1 1 2-2"/><path d="M11 6h9M11 12h9M11 18h9"/><rect x="4" y="10" width="4" height="4" rx="1"/><path d="m5 12 1 1 2-2"/><rect x="4" y="16" width="4" height="4" rx="1"/><path d="m5 18 1 1 2-2"/></svg>
-        まとめて変更
-      </button>
     </div>
     <div class="selbar hidden" id="selBar">
       <span class="selcount" id="selCount" aria-live="polite">0件を選択中</span>
@@ -617,7 +618,6 @@
       <button class="btn small" id="selAllBtn">表示中をすべて選択</button>
       <button class="btn small ghost" id="selClearBtn">選択を解除</button>
       <button class="btn small primary" id="selEditBtn">変更する</button>
-      <button class="btn small ghost" id="selExitBtn">やめる</button>
     </div>
     <div class="chips" id="catChips" role="group" aria-label="種別で絞り込み">
       <button class="chipbtn" data-cat="all" aria-pressed="true">すべて</button>
@@ -640,25 +640,6 @@
 
   <!-- データパネル -->
   <section class="panel hidden" id="panel-data">
-    <div class="datasec" id="syncSection">
-      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v4h-4"/></svg>同期</h3>
-      <p>合言葉を入れると、他の端末でも同じ記録が見られます。</p>
-      <div id="syncUnset">
-        <label class="setlabel" for="syncKeyInput">同期の合言葉</label>
-        <input class="setinput" type="password" id="syncKeyInput" placeholder="自分で決めた合言葉" autocomplete="off" />
-        <div class="row">
-          <button class="btn primary" id="syncSaveBtn">保存して同期する</button>
-        </div>
-      </div>
-      <div id="syncSet" class="hidden">
-        <p class="sync-status" id="syncStatus" aria-live="polite"></p>
-        <div class="row">
-          <button class="btn primary" id="syncNowBtn">今すぐ同期</button>
-          <button class="btn ghost" id="syncStopBtn">同期をやめる</button>
-        </div>
-      </div>
-    </div>
-
     <div class="datasec">
       <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v10m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></svg>バックアップを保存する</h3>
       <p>全記録を1つのファイルに保存します。機種変更の際は、新しい端末で読み込んでください。</p>
@@ -976,22 +957,37 @@ var pendingImport = null;      // {records:[...], dups:Set of index}
 var confirmAction = null;
 var formState = { status:"played", category:"madamis", role:"", rating:0, place:"" };
 var formLinks = [];            // 編集中のリンク [{url, label}]（最大5件）
-var selectMode = false;        // 一括変更の選択モード中かどうか
-var selectedMap = {};          // 一括変更で選択中の記録ID（id -> true）
+var selectedMap = {};          // 一括変更で選択中の記録ID（id -> true）。チェックが1件以上入っている間だけ選択バーが出る
 var bulkView = "played";       // 一括変更パネルを開いたときの一覧ビュー
 var bulkState = { category:"", role:"", place:"", genreOn:false };  // "" は「変更しない」、role/place の "clear" は未設定に戻す
 
 /* ---------- 保存・読込 ---------- */
+var dataChangedOnLoad = false;  // 起動時のv3移行・掃除で保存し直す必要があるか
 function load(){
   try{
     var raw = localStorage.getItem(LS_KEY);
-    if(raw){ var arr = JSON.parse(raw); if(Array.isArray(arr)) records = arr.map(normalize).filter(function(r){return r.title;}); }
+    if(raw){
+      var arr = JSON.parse(raw);
+      if(Array.isArray(arr)){
+        /* v2→v3移行：updatedAt を持たない記録があれば移行対象（normalize が移行時刻で補う。内容は変えない） */
+        if(arr.some(function(r){ return r && !r.updatedAt; })) dataChangedOnLoad = true;
+        records = arr.map(normalize).filter(function(r){ return r.title; });
+      }
+    }
   }catch(e){ records = []; }
+  /* 削除（deletedAt）から30日を過ぎた記録は自動で掃除する */
+  var cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  var before = records.length;
+  records = records.filter(function(r){
+    if(!r.deletedAt) return true;
+    var t = Date.parse(r.deletedAt);
+    return isNaN(t) || t > cutoff;
+  });
+  if(records.length !== before) dataChangedOnLoad = true;
 }
 function save(){
   try{ localStorage.setItem(LS_KEY, JSON.stringify(records)); }
   catch(e){ toast("保存できませんでした（端末の空き容量をご確認ください）"); }
-  scheduleSync();
 }
 function uid(){
   if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -1049,17 +1045,20 @@ function normalize(r){
     playedPlace: PLACES[r.playedPlace] ? r.playedPlace : "",
     links: normalizeLinks(r),
     status: status,
-    createdAt: s(r.createdAt) || new Date().toISOString()
+    createdAt: s(r.createdAt) || new Date().toISOString(),
+    /* v3：記録ごとの最終更新日時と削除日時（通常は null） */
+    updatedAt: s(r.updatedAt) || new Date().toISOString(),
+    deletedAt: r.deletedAt ? s(r.deletedAt) : null
   };
 }
 
 /* ---------- リンク検索の設定（端末内に保存） ---------- */
 var SETTINGS_KEY = "madamis-records:settings";
-var settings = { workerUrl:"", token:"", syncKey:"", lastSyncAt:"" };
+var settings = { workerUrl:"", token:"" };
 function loadSettings(){
   try{
     var raw = localStorage.getItem(SETTINGS_KEY);
-    if(raw){ var o = JSON.parse(raw); if(o){ settings.workerUrl = s(o.workerUrl); settings.token = s(o.token); settings.syncKey = s(o.syncKey); settings.lastSyncAt = s(o.lastSyncAt); } }
+    if(raw){ var o = JSON.parse(raw); if(o){ settings.workerUrl = s(o.workerUrl); settings.token = s(o.token); } }
   }catch(e){}
 }
 function saveSettingsToStore(){
@@ -1070,9 +1069,6 @@ function saveSettingsToStore(){
    端末内に保存された設定があれば、そちらを優先する（開発・検証用） */
 var LINK_SEARCH_ENDPOINT = "https://link-search.example.com/search";
 var LINK_SEARCH_TOKEN = "REPLACE_WITH_ACCESS_TOKEN";
-/* 同期機能の有効・無効。false の場合は同期欄自体を表示せず、同期通信も行わない
-   （同期は第3弾で有効化する。それまでは false のまま） */
-var SYNC_ENABLED = false;
 function linkSearchConfig(){
   if(settings.workerUrl.trim() && settings.token.trim())
     return { url: settings.workerUrl.trim(), token: settings.token.trim() };
@@ -1166,16 +1162,22 @@ function toast(msg){
 }
 function byId(id){ for(var i=0;i<records.length;i++) if(records[i].id===id) return records[i]; return null; }
 function visibleRecords(){ return records.slice(); }
-/* 削除はその場で記録を取り除く */
+/* 削除印（deletedAt）が付いていない記録だけ（一覧・件数・検索・重複判定の対象は常にこちら） */
+function liveRecords(){ return records.filter(function(r){ return !r.deletedAt; }); }
+function touch(r){ if(r) r.updatedAt = new Date().toISOString(); }
+/* 削除は物理削除せず deletedAt を立てる（一覧からは今まで通り消える。30日後に load() が掃除する） */
 function removeRecord(id){
-  records = records.filter(function(r){ return r.id !== id; });
+  var r = byId(id); if(!r) return;
+  var now = new Date().toISOString();
+  r.deletedAt = now; r.updatedAt = now;
 }
 function dupKey(r){ return r.title.trim() + "||" + s(r.playedDate); }
 
 /* ---------- サマリー ---------- */
 function renderSummary(){
-  var played = records.filter(function(r){return r.status==="played";});
-  var want = records.filter(function(r){return r.status==="want";});
+  var live = liveRecords();
+  var played = live.filter(function(r){return r.status==="played";});
+  var want = live.filter(function(r){return r.status==="want";});
   document.getElementById("cntPlayed").textContent = played.length;
   document.getElementById("cntWant").textContent = want.length;
   var rated = played.filter(function(r){return r.rating>0;});
@@ -1183,7 +1185,7 @@ function renderSummary(){
   /* 1行サマリ: 件数はタブのバッジと重複するので、ここでは内訳と平均だけを小さく添える */
   var parts = [];
   ["madamis","story","other"].forEach(function(c){
-    var n = records.filter(function(r){return r.category===c;}).length;
+    var n = live.filter(function(r){return r.category===c;}).length;
     parts.push(CATS[c] + ' <b>' + n + '</b>本');
   });
   var html = '<span class="summary-line">' + parts.join('<span class="sep">・</span>');
@@ -1197,7 +1199,7 @@ function renderSummary(){
 function currentList(){
   var q = document.getElementById("searchInput").value.trim().toLowerCase();
   var sort = document.getElementById("sortSelect").value;
-  var list = records.filter(function(r){ return r.status === view; });
+  var list = liveRecords().filter(function(r){ return r.status === view; });
   if(catFilter !== "all") list = list.filter(function(r){ return r.category === catFilter; });
   if(q){
     list = list.filter(function(r){
@@ -1231,7 +1233,7 @@ function renderList(){
   var list = currentList();
   var grid = document.getElementById("cardGrid");
   var empty = document.getElementById("emptyState");
-  var totalInView = records.filter(function(r){return r.status===view;}).length;
+  var totalInView = liveRecords().filter(function(r){return r.status===view;}).length;
   document.getElementById("listCount").textContent =
     (catFilter!=="all" || document.getElementById("searchInput").value.trim())
       ? list.length + "件を表示（全" + totalInView + "件）"
@@ -1272,20 +1274,33 @@ function renderList(){
     if(r.links && r.links.length) tags += '<span class="tag link">' + (r.links.length > 1 ? 'リンク ' + r.links.length + '件' : '商品ページあり') + '</span>';
     if(tags) line2 += '<span class="card-tags">' + tags + '</span>';
     if(r.spoilerImpressions) line2 += '<span class="seal-inline" title="ネタバレ感想あり">封</span>';
-    var isSel = selectMode && !!selectedMap[r.id];
-    return '<button type="button" class="card' + (isSel ? ' selected' : '') + '" data-open="' + r.id + '"'
-      + (selectMode ? ' aria-pressed="' + (isSel ? 'true' : 'false') + '"' : '') + '>'
-      + '<span class="card-top">' + (selectMode ? '<span class="card-check" aria-hidden="true">✓</span>' : '')
+    var isSel = !!selectedMap[r.id];
+    return '<div class="card' + (isSel ? ' selected' : '') + '" role="button" tabindex="0" data-open="' + r.id + '">'
+      + '<span class="card-top">'
+      + '<label class="card-checkwrap"><input type="checkbox" class="card-checkinput" data-check="' + r.id + '"' + (isSel ? ' checked' : '') + ' aria-label="この記録を選択" /><span class="card-check" aria-hidden="true">✓</span></label>'
       + '<span class="card-title">' + esc(r.title) + '</span>'
       + '<span class="card-date">' + esc(fmtDate(r.playedDate)) + '</span></span>'
       + '<span class="card-line2">' + line2 + '</span>'
-      + '</button>';
+      + '</div>';
   }).join("");
   Array.prototype.forEach.call(grid.querySelectorAll("[data-open]"), function(el){
-    el.addEventListener("click", function(){
-      var id = el.getAttribute("data-open");
-      if(selectMode) toggleSelect(id);
-      else showDetail(id);
+    el.addEventListener("click", function(e){
+      /* チェックボックスのタップは選択の切り替えだけに使い、詳細画面へは飛ばない */
+      if(e.target && e.target.closest && e.target.closest(".card-checkwrap")) return;
+      showDetail(el.getAttribute("data-open"));
+    });
+    el.addEventListener("keydown", function(e){
+      if(e.target !== el) return;
+      if(e.key === "Enter" || e.key === " "){ e.preventDefault(); showDetail(el.getAttribute("data-open")); }
+    });
+  });
+  Array.prototype.forEach.call(grid.querySelectorAll("[data-check]"), function(inp){
+    inp.addEventListener("change", function(){
+      var id = inp.getAttribute("data-check");
+      if(inp.checked) selectedMap[id] = true; else delete selectedMap[id];
+      var card = inp.closest(".card");
+      if(card) card.classList.toggle("selected", inp.checked);
+      updateSelBar();
     });
   });
 }
@@ -1300,23 +1315,11 @@ function selectedCount(){
 function updateSelBar(){
   var bar = document.getElementById("selBar");
   if(!bar) return;
-  bar.classList.toggle("hidden", !selectMode);
+  /* チェックが1件以上入っている間だけバーを出す。全て外れたら消える */
+  bar.classList.toggle("hidden", selectedCount() === 0);
   document.getElementById("selCount").textContent = selectedCount() + "件を選択中";
   document.getElementById("selEditBtn").disabled = selectedCount() === 0;
-  document.getElementById("bulkModeBtn").classList.toggle("hidden", selectMode);
 }
-function setSelectMode(on){
-  selectMode = on;
-  if(!on) selectedMap = {};
-  renderList();
-}
-function toggleSelect(id){
-  if(selectedMap[id]) delete selectedMap[id];
-  else selectedMap[id] = true;
-  renderList();
-}
-document.getElementById("bulkModeBtn").addEventListener("click", function(){ setSelectMode(true); });
-document.getElementById("selExitBtn").addEventListener("click", function(){ setSelectMode(false); });
 document.getElementById("selClearBtn").addEventListener("click", function(){
   selectedMap = {};
   renderList();
@@ -1425,10 +1428,10 @@ document.getElementById("bulkApplyBtn").addEventListener("click", function(){
       var merged = mergeMembers(r.members, memberNames);
       if(merged !== r.members){ r.members = merged; dirty = true; }
     }
-    if(dirty) changed++;
+    if(dirty){ touch(r); changed++; }
   }
   closeOverlay("bulkOverlay");
-  setSelectMode(false);
+  selectedMap = {};
   if(changed) save();
   renderAll();
   toast(changed ? changed + "件の記録を変更しました" : "変更はありませんでした（すでに同じ内容でした）");
@@ -1437,7 +1440,7 @@ document.getElementById("bulkApplyBtn").addEventListener("click", function(){
 /* ---------- ビュー切替 ---------- */
 function setView(v){
   view = v;
-  if(selectMode){ selectMode = false; selectedMap = {}; }
+  selectedMap = {};
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
     t.setAttribute("aria-selected", t.getAttribute("data-view")===v ? "true" : "false");
   });
@@ -1597,6 +1600,7 @@ function renderDetailPage(r){
       }
       if(rec.links.length >= 5){ toast("リンクは5件までです。これ以上は追加できません"); return; }
       rec.links.push({ url: c.url, label: c.site || "" });
+      touch(rec);
       save(); renderSummary(); renderDetailPage(rec);
       toast("リンクを追加しました");
     });
@@ -1612,6 +1616,7 @@ function renderDetailPage(r){
   if(mv) mv.addEventListener("click", function(){
     r.status = "played";
     if(!r.playedDate) r.playedDate = new Date().toISOString().slice(0,10);
+    touch(r);
     save(); renderDetailPage(r); renderSummary(); toast("「記録」へ移動しました");
   });
 }
@@ -1764,7 +1769,7 @@ document.getElementById("recordForm").addEventListener("submit", function(ev){
   };
   if(editingId){
     var r = byId(editingId);
-    if(r){ for(var k in data) r[k] = data[k]; }
+    if(r){ for(var k in data) r[k] = data[k]; touch(r); }
     toast("記録を更新しました");
   }else{
     var nr = normalize(data); nr.id = uid(); nr.createdAt = new Date().toISOString();
@@ -1830,7 +1835,7 @@ document.getElementById("confirmOkBtn").addEventListener("click", function(){
   if(confirmAction){ var a = confirmAction; confirmAction = null; a(); }
 });
 
-/* ---------- バックアップ保存（ファイル形式はv2のまま） ---------- */
+/* ---------- バックアップ保存（ファイル形式はv3：updatedAt/deletedAt を含む） ---------- */
 function download(name, text, type){
   var blob = new Blob([text], { type: type || "application/json;charset=utf-8" });
   var url = URL.createObjectURL(blob);
@@ -1842,7 +1847,7 @@ function download(name, text, type){
 document.getElementById("exportBtn").addEventListener("click", function(){
   var out = {
     app: "madamis-records",
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     records: visibleRecords().map(function(r){
       return {
@@ -1850,14 +1855,15 @@ document.getElementById("exportBtn").addEventListener("click", function(){
         role:r.role, rating:r.rating, impressions:r.impressions, spoilerImpressions:r.spoilerImpressions,
         members:r.members, genre:r.genre, playerCount:r.playerCount, playTime:r.playTime,
         playedPlace:r.playedPlace,
-        links:r.links, status:r.status, createdAt:r.createdAt
+        links:r.links, status:r.status, createdAt:r.createdAt,
+        updatedAt:r.updatedAt, deletedAt:r.deletedAt || null
       };
     })
   };
   var d = new Date();
   var pad = function(n){ return (n<10?"0":"") + n; };
   download("madamis-records-" + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + ".json", JSON.stringify(out, null, 2));
-  toast(visibleRecords().length + "件のバックアップを保存しました");
+  toast(liveRecords().length + "件のバックアップを保存しました");
 });
 
 /* ---------- バックアップから復元（旧形式・新形式の両対応） ---------- */
@@ -1875,7 +1881,8 @@ function handleImportFile(file){
     var incoming = arr.map(normalize).filter(function(r){ return r.title; });
     if(!incoming.length){ showImportError("読み込める記録がファイル内にありませんでした"); return; }
     var existingKeys = {};
-    records.forEach(function(r){ existingKeys[dupKey(r)] = true; });
+    /* 重複判定は削除済みの記録を除いた分だけが対象（削除した作品は新規として取り込める） */
+    liveRecords().forEach(function(r){ existingKeys[dupKey(r)] = true; });
     var seenInFile = {};
     pendingImport = { records: incoming, dupFlags: incoming.map(function(r){
       var k = dupKey(r);
@@ -1889,7 +1896,8 @@ function handleImportFile(file){
       + (dupCount ? 'うち <b style="color:var(--enji-bright)">' + dupCount + "件</b> は、既にある記録とタイトル＋プレイ日が一致する<b>重複</b>です。" : "重複はありません。");
     document.getElementById("dupList").innerHTML = incoming.map(function(r, i){
       var dup = pendingImport.dupFlags[i];
-      return '<div class="dup-row"><span class="tagdup ' + (dup ? "dup" : "new") + '">' + (dup ? "重複" : "新規") + '</span>'
+      var del = !!r.deletedAt;
+      return '<div class="dup-row"><span class="tagdup ' + (dup || del ? "dup" : "new") + '">' + (del ? "削除済" : (dup ? "重複" : "新規")) + '</span>'
         + '<span class="t">' + esc(r.title) + '</span><span class="d">' + esc(fmtDate(r.playedDate)) + '</span></div>';
     }).join("");
     document.getElementById("skipDupCheck").checked = true;
@@ -1916,8 +1924,9 @@ document.getElementById("importConfirmBtn").addEventListener("click", function()
   var added = 0, skipped = 0;
   var addedRecords = [];
   pendingImport.records.forEach(function(r, i){
+    if(r.deletedAt){ records.push(r); return; }  /* v3バックアップ内の削除済み記録は、削除印のまま取り込む */
     if(skip && pendingImport.dupFlags[i]){ skipped++; return; }
-    r.id = uid(); r.createdAt = new Date().toISOString();
+    r.id = uid(); r.createdAt = new Date().toISOString(); r.updatedAt = new Date().toISOString();
     records.push(r); addedRecords.push(r); added++;
   });
   pendingImport = null;
@@ -1986,10 +1995,12 @@ document.getElementById("bulkClearBtn").addEventListener("click", function(){
 
 /* ---------- 全削除 ---------- */
 document.getElementById("wipeBtn").addEventListener("click", function(){
-  var vis = visibleRecords();
+  var vis = liveRecords();
   if(!vis.length){ toast("記録がありません"); return; }
   askConfirm("この端末に保存された全" + vis.length + "件の記録を削除しますか？先にバックアップを保存していない場合、元に戻せません。", function(){
-    records = [];
+    var now = new Date().toISOString();
+    records.forEach(function(r){ if(!r.deletedAt){ r.deletedAt = now; r.updatedAt = now; } });
+    selectedMap = {};
     save(); renderAll(); toast("すべての記録を削除しました");
   });
 });
@@ -2006,7 +2017,7 @@ var bulkLabel = "";       // 進捗表示に出す区分（例：追加した記
 var bulkQueue = [];       // 実行中に来た追加の対象 [{targets, label}]
 function bulkTargets(){
   var inc = document.getElementById("bulkIncludeLinked").checked;
-  return records.filter(function(r){ return inc || !(r.links && r.links.length); });
+  return liveRecords().filter(function(r){ return inc || !(r.links && r.links.length); });
 }
 function updateBulkTarget(){
   var n = bulkTargets().length;
@@ -2099,10 +2110,10 @@ function finishBulkSearch(){
     }
     var entry = { url: best.url, label: best.site || "" };
     if(r.links.length === 0){
-      r.links.push(entry); updated++;
+      r.links.push(entry); touch(r); updated++;
     }else{
       /* 探し直し対象の記録は先頭リンクを置き換える（件数は増えないので上限にかからない） */
-      r.links[0] = entry; updated++;
+      r.links[0] = entry; touch(r); updated++;
     }
   });
   var notFound = bulkEmpty + bulkFailures.length;
@@ -2131,145 +2142,13 @@ function maybeAutoLinkSearch(list){
   if(startBulkLinkSearch(targets, "追加した記録")) toast("追加した記録のリンクを探しています");
 }
 
-/* ---------- データ同期（v3形式・記録ごとに新しい方を採用） ---------- */
-var syncRunning = false;
-var syncTimer = null;
-var syncSuppress = false;   // 同期処理中の保存では再スケジュールしない
-function syncBaseUrl(){
-  var raw = "";
-  if(settings.workerUrl && settings.workerUrl.trim()) raw = settings.workerUrl.trim();
-  else raw = s(LINK_SEARCH_ENDPOINT).trim();
-  if(!raw || raw.indexOf("example.") !== -1) return null;
-  return raw.replace(/\/+$/, "").replace(/\/search$/i, "");
-}
-function syncAvailable(){
-  return SYNC_ENABLED && !!syncBaseUrl() && !!(settings.syncKey && settings.syncKey.trim());
-}
-function scheduleSync(){
-  if(syncSuppress || !syncAvailable()) return;
-  if(syncTimer) clearTimeout(syncTimer);
-  syncTimer = setTimeout(function(){ syncTimer = null; doSync(false); }, 3000);
-}
-function fmtDateTime(iso){
-  var d = new Date(iso);
-  if(isNaN(d.getTime())) return "";
-  var pad = function(n){ return (n < 10 ? "0" : "") + n; };
-  return d.getFullYear() + "/" + pad(d.getMonth() + 1) + "/" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
-}
-function renderSyncUI(){
-  var sec = document.getElementById("syncSection");
-  if(!sec) return;
-  if(!SYNC_ENABLED){ sec.classList.add("hidden"); return; }
-  sec.classList.remove("hidden");
-  var has = !!(settings.syncKey && settings.syncKey.trim());
-  document.getElementById("syncUnset").classList.toggle("hidden", has);
-  document.getElementById("syncSet").classList.toggle("hidden", !has);
-  if(has){
-    document.getElementById("syncStatus").textContent = syncRunning
-      ? "同期中…"
-      : (settings.lastSyncAt ? "最終同期：" + fmtDateTime(settings.lastSyncAt) : "まだ同期していません");
-    document.getElementById("syncNowBtn").disabled = syncRunning;
-  }
-}
-/* 記録ごとに updatedAt が新しい方を採用して混ぜる（削除印つきの記録も含む） */
-function mergeRecords(local, remote){
-  var map = {};
-  function consider(r){
-    var ex = map[r.id];
-    if(!ex || s(r.updatedAt) > s(ex.updatedAt)) map[r.id] = r;
-  }
-  local.forEach(consider);
-  remote.forEach(consider);
-  var out = [];
-  for(var k in map) out.push(map[k]);
-  out.sort(function(a, b){ return s(b.createdAt).localeCompare(s(a.createdAt)); });
-  return out;
-}
-function doSync(manual){
-  if(syncRunning) return Promise.resolve(false);
-  if(!syncAvailable()){
-    if(manual) toast("同期できませんでした");
-    return Promise.resolve(false);
-  }
-  syncRunning = true;
-  renderSyncUI();
-  var base = syncBaseUrl();
-  var key = settings.syncKey.trim();
-  function getRemote(){
-    return fetch(base + "/sync", { method: "GET", headers: { "X-Sync-Key": key } })
-      .then(function(res){
-        if(!res.ok) throw new Error("sync get " + res.status);
-        return res.json().catch(function(){ return null; });
-      })
-      .then(function(data){
-        var arr = (data && Array.isArray(data.records)) ? data.records : [];
-        return arr.map(normalize).filter(function(r){ return r.title; });
-      });
-  }
-  function putRemote(){
-    return fetch(base + "/sync", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "X-Sync-Key": key },
-      body: JSON.stringify({ version: 3, updatedAt: new Date().toISOString(), records: records })
-    });
-  }
-  var attempts = 0;
-  function run(){
-    return getRemote().then(function(remote){
-      var merged = mergeRecords(records, remote);
-      syncSuppress = true;
-      records = merged;
-      save();
-      syncSuppress = false;
-      renderAll();
-      return putRemote().then(function(res){
-        if(res.status === 409 && attempts < 2){ attempts++; return run(); }
-        if(!res.ok) throw new Error("sync put " + res.status);
-        return true;
-      });
-    });
-  }
-  return run().then(function(){
-    settings.lastSyncAt = new Date().toISOString();
-    saveSettingsToStore();
-    syncRunning = false;
-    renderSyncUI();
-    if(manual) toast("同期しました");
-    return true;
-  }).catch(function(){
-    /* 通信失敗時は静かに失敗し、手元データで使い続ける */
-    syncSuppress = false;
-    syncRunning = false;
-    renderSyncUI();
-    if(manual) toast("同期できませんでした");
-    return false;
-  });
-}
-document.getElementById("syncSaveBtn").addEventListener("click", function(){
-  var v = document.getElementById("syncKeyInput").value.trim();
-  if(!v){ toast("合言葉を入力してください"); return; }
-  settings.syncKey = v;
-  saveSettingsToStore();
-  document.getElementById("syncKeyInput").value = "";
-  renderSyncUI();
-  doSync(true);
-});
-document.getElementById("syncNowBtn").addEventListener("click", function(){ doSync(true); });
-document.getElementById("syncStopBtn").addEventListener("click", function(){
-  settings.syncKey = "";
-  settings.lastSyncAt = "";
-  saveSettingsToStore();
-  renderSyncUI();
-  toast("同期をやめました");
-});
 /* ---------- 起動 ---------- */
 load();
+if(dataChangedOnLoad) save();  /* v3移行・30日掃除の結果をその場で保存し直す */
 loadSettings();
 updateBulkTarget();
-renderSyncUI();
 renderAll();
 setView("played");
-if(syncAvailable()) setTimeout(function(){ doSync(false); }, 800);
 })();
 </script>
 </body>
