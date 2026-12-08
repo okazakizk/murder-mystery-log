@@ -721,6 +721,29 @@
       <div id="bulkResults"></div>
     </div>
 
+    <div class="datasec" id="syncSection">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v4h-4"/></svg>同期</h3>
+      <p>合言葉を入れると、他の端末でも同じ記録が見られます。合言葉は端末ごとに最初の1回だけ入力します。</p>
+      <div id="syncUnset">
+        <div class="field">
+          <label for="syncKeyInput">同期の合言葉</label>
+          <input type="password" id="syncKeyInput" placeholder="他の端末と同じ合言葉" autocomplete="off" />
+          <p class="hint">合言葉を忘れると、同期した記録には二度と入れません。パスワード管理アプリなどに控えてください。</p>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="syncSaveBtn">保存して同期する</button>
+        </div>
+      </div>
+      <div id="syncSet" class="hidden">
+        <p class="search-note" id="syncStatus" aria-live="polite">同期が設定されています</p>
+        <div class="row">
+          <button class="btn primary" id="syncNowBtn">今すぐ同期</button>
+          <button class="btn ghost" id="syncOffBtn">同期をやめる</button>
+        </div>
+      </div>
+      <p class="search-note" id="syncMsg" aria-live="polite"></p>
+    </div>
+
     <div class="datasec">
       <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.7c2.3.2 4.1 1.6 4.7 4.3"/></svg>同卓メンバー</h3>
       <p>プレイ済みの記録から、メンバーごとに一緒に遊んだ本数を多い順に表示します。名前を押すと、そのメンバーの記録一覧へ移動します。</p>
@@ -1058,6 +1081,8 @@ function load(){
 function save(){
   try{ localStorage.setItem(LS_KEY, JSON.stringify(records)); }
   catch(e){ toast("保存できませんでした（端末の空き容量をご確認ください）"); }
+  /* 記録が変わったら、少し待ってから同期する（変更をまとめて送るため） */
+  scheduleSync();
 }
 function uid(){
   if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -1129,11 +1154,11 @@ function normalize(r){
 
 /* ---------- リンク検索の設定（端末内に保存） ---------- */
 var SETTINGS_KEY = "madamis-records:settings";
-var settings = { workerUrl:"", token:"" };
+var settings = { workerUrl:"", token:"", syncKey:"", syncLastAt:"" };
 function loadSettings(){
   try{
     var raw = localStorage.getItem(SETTINGS_KEY);
-    if(raw){ var o = JSON.parse(raw); if(o){ settings.workerUrl = s(o.workerUrl); settings.token = s(o.token); } }
+    if(raw){ var o = JSON.parse(raw); if(o){ settings.workerUrl = s(o.workerUrl); settings.token = s(o.token); settings.syncKey = s(o.syncKey); settings.syncLastAt = s(o.syncLastAt); } }
   }catch(e){}
 }
 function saveSettingsToStore(){
@@ -1185,6 +1210,186 @@ function searchLinks(title){
     });
   });
 }
+/* ---------- 同期（他の端末と記録をそろえる） ----------
+   合言葉は端末内にだけ保存し、サーバーへは合言葉そのものではなく
+   ハッシュ化の鍵として使う。通信先はリンク検索と同じ窓口（Worker）。
+   合言葉が未設定の間は一切通信しない。 */
+var SYNC_ENABLED = true;   /* 配布先に同期を使わせない場合は false にする */
+var syncRunning = false;
+var syncApplying = false;  /* 同期結果を保存している間は、次の同期を予約しない */
+var syncTimer = null;
+var syncErrorShown = "";
+function syncEndpoint(){
+  var cfg = linkSearchConfig();
+  if(!cfg) return null;
+  var u = cfg.url.replace(/\/+$/, "").replace(/\/search$/i, "");
+  return u + "/sync";
+}
+function syncReady(){
+  return SYNC_ENABLED && !!s(settings.syncKey).trim() && !!syncEndpoint();
+}
+/* 記録の配列同士を、記録ごとに updatedAt が新しい方を採用して混ぜる。
+   削除印（deletedAt）つきの記録も対象に含める（削除を他端末へ伝えるため） */
+function mergeSyncRecords(localArr, remoteArr){
+  var map = {}, order = [];
+  function consider(r){
+    if(!r || !r.id) return;
+    var cur = map[r.id];
+    if(!cur){ map[r.id] = r; order.push(r.id); return; }
+    if(s(r.updatedAt) > s(cur.updatedAt)) map[r.id] = r;
+  }
+  localArr.forEach(consider);
+  remoteArr.forEach(consider);
+  /* 削除から30日を過ぎた記録は混ぜた後にも掃除する */
+  var cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  return order.map(function(id){ return map[id]; }).filter(function(r){
+    if(!r.deletedAt) return true;
+    var t = Date.parse(r.deletedAt);
+    return isNaN(t) || t > cutoff;
+  });
+}
+function syncFetch(method, body){
+  var headers = { "X-Sync-Key": encodeURIComponent(s(settings.syncKey).trim()) };
+  var opt = { method: method, headers: headers };
+  if(body !== undefined){
+    headers["Content-Type"] = "application/json";
+    opt.body = JSON.stringify(body);
+  }
+  return fetch(syncEndpoint(), opt);
+}
+function syncGet(){
+  return syncFetch("GET").then(function(res){
+    if(!res.ok) throw new Error("sync_get_" + res.status);
+    return res.json();
+  }).then(function(data){
+    var arr = (data && Array.isArray(data.records)) ? data.records : [];
+    return {
+      updatedAt: (data && typeof data.updatedAt === "number") ? data.updatedAt : 0,
+      records: arr.map(normalize).filter(function(r){ return r.title || r.deletedAt; })
+    };
+  });
+}
+function syncPut(updatedAt){
+  return syncFetch("PUT", { version: 3, updatedAt: updatedAt, records: records });
+}
+function applySyncSuccess(){
+  settings.syncLastAt = new Date().toISOString();
+  saveSettingsToStore();
+  syncErrorShown = "";
+  renderSyncSection();
+}
+/* 同期の本体。手動（manual=true）の時だけ結果を画面に出す。
+   手順：取得 → 混ぜる → 保存 → 送り返す。サーバーが新しい場合は
+   409 が返るので、取り直して混ぜ直し、もう一度だけ送る */
+function syncNow(manual){
+  if(!syncReady() || syncRunning) return Promise.resolve(false);
+  syncRunning = true;
+  renderSyncSection();
+  var saveMerged = function(){
+    syncApplying = true;
+    try{ save(); } finally { syncApplying = false; }
+  };
+  var attempt = function(){
+    return syncGet().then(function(remote){
+      var merged = mergeSyncRecords(records, remote.records);
+      records = merged;
+      saveMerged();
+      var putAt = Math.max(Date.now(), remote.updatedAt);
+      return syncPut(putAt).then(function(res){
+        if(res.status === 409){
+          /* 取得と保存の間に他の端末が更新した。取り直して混ぜ直す */
+          return syncGet().then(function(remote2){
+            records = mergeSyncRecords(records, remote2.records);
+            saveMerged();
+            var putAt2 = Math.max(Date.now(), remote2.updatedAt);
+            return syncPut(putAt2).then(function(res2){
+              if(res2.status === 409) throw new Error("sync_conflict");
+              if(!res2.ok) throw new Error("sync_put_" + res2.status);
+              return true;
+            });
+          });
+        }
+        if(!res.ok) throw new Error("sync_put_" + res.status);
+        return true;
+      });
+    });
+  };
+  return attempt().then(function(){
+    syncRunning = false;
+    applySyncSuccess();
+    renderAll();
+    if(manual) toast("同期しました");
+    return true;
+  }).catch(function(){
+    syncRunning = false;
+    syncErrorShown = "前回の同期で通信できませんでした。次に開いたときに自動で試します。";
+    renderSyncSection();
+    if(manual) toast("同期できませんでした。時間をおいてお試しください。");
+    return false;
+  });
+}
+/* 記録の変更後に少し待ってから同期する（連続した変更をまとめて送る） */
+function scheduleSync(){
+  if(syncApplying || !syncReady()) return;
+  if(syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(function(){ syncTimer = null; syncNow(false); }, 3500);
+}
+function formatSyncTime(iso){
+  var t = Date.parse(iso);
+  if(isNaN(t)) return "";
+  var d = new Date(t);
+  return d.getFullYear() + "/" + (d.getMonth()+1) + "/" + d.getDate() + " " +
+    ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+}
+function renderSyncSection(){
+  var sec = document.getElementById("syncSection");
+  if(!sec) return;
+  if(!SYNC_ENABLED){ sec.classList.add("hidden"); return; }
+  sec.classList.remove("hidden");
+  var has = !!s(settings.syncKey).trim();
+  document.getElementById("syncUnset").classList.toggle("hidden", has);
+  document.getElementById("syncSet").classList.toggle("hidden", !has);
+  var msg = document.getElementById("syncMsg");
+  if(has){
+    var st = document.getElementById("syncStatus");
+    if(syncRunning) st.textContent = "同期中…";
+    else if(settings.syncLastAt) st.textContent = "最終同期：" + formatSyncTime(settings.syncLastAt);
+    else st.textContent = "同期が設定されています";
+    msg.textContent = syncEndpoint() ? (syncErrorShown || "") : "接続先が未設定のため、同期できません。";
+  }else{
+    msg.textContent = syncEndpoint() ? "" : "接続先が未設定のため、同期はまだ使えません。";
+  }
+}
+function initSync(){
+  renderSyncSection();
+  var saveBtn = document.getElementById("syncSaveBtn");
+  if(saveBtn) saveBtn.addEventListener("click", function(){
+    var v = s(document.getElementById("syncKeyInput").value).trim();
+    if(!v){ toast("合言葉を入力してください"); return; }
+    if(!syncEndpoint()){ toast("接続先が未設定のため、同期はまだ使えません"); return; }
+    settings.syncKey = v;
+    saveSettingsToStore();
+    document.getElementById("syncKeyInput").value = "";
+    renderSyncSection();
+    syncNow(true);
+  });
+  var nowBtn = document.getElementById("syncNowBtn");
+  if(nowBtn) nowBtn.addEventListener("click", function(){ syncNow(true); });
+  var offBtn = document.getElementById("syncOffBtn");
+  if(offBtn) offBtn.addEventListener("click", function(){
+    askConfirm("この端末での同期をやめますか？同期先に保存された記録は消えません。この端末の記録もそのまま残ります。", function(){
+      settings.syncKey = "";
+      settings.syncLastAt = "";
+      saveSettingsToStore();
+      if(syncTimer){ clearTimeout(syncTimer); syncTimer = null; }
+      renderSyncSection();
+      toast("同期をやめました");
+    });
+  });
+  /* 起動時の自動同期（失敗しても静かに次回へ回す） */
+  if(syncReady()) syncNow(false);
+}
+
 function candInner(c){
   return '<span class="cand-top"><span class="cand-site">' + esc(c.site || siteName(c.url)) + '</span>'
     + (c.score !== null ? '<span class="cand-score">おすすめ度 ' + c.score + '</span>' : '')
@@ -2444,6 +2649,7 @@ loadSettings();
 updateBulkTarget();
 renderAll();
 setView("played");
+initSync();
 })();
 </script>
 </body>
