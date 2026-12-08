@@ -11,7 +11,10 @@ import {
   deterministicScore,
   fallbackQueries,
   parseJsonLoose,
+  sha256Hex,
   storeNameFor,
+  syncKvKey,
+  validateSyncPayload,
 } from "./lib.js";
 
 const DEFAULT_ORIGINS = "https://okazakizk.github.io,https://muse.ai";
@@ -27,8 +30,9 @@ function corsHeaders(request, env) {
   const headers = { Vary: "Origin" };
   if (allowed.includes(origin)) {
     headers["Access-Control-Allow-Origin"] = origin;
-    headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
-    headers["Access-Control-Allow-Headers"] = "Content-Type, X-App-Token";
+    headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, OPTIONS";
+    headers["Access-Control-Allow-Headers"] =
+      "Content-Type, X-App-Token, X-Sync-Key";
     headers["Access-Control-Max-Age"] = "86400";
   }
   return headers;
@@ -244,6 +248,111 @@ async function handleSearch(request, env) {
   return jsonResponse(payload, 200, request, env);
 }
 
+/* ---------- Cross-device sync (/sync, stored in KV) ----------
+   The passphrase arrives in the X-Sync-Key header and is hashed before
+   use; the plain passphrase is never stored or logged. One KV entry per
+   passphrase: { version: 3, updatedAt: <ms number>, records: [...] }. */
+
+async function syncKeyFromRequest(request) {
+  let key = request.headers.get("X-Sync-Key") || "";
+  // The app sends the passphrase percent-encoded so that non-ASCII
+  // passphrases survive HTTP header rules (headers are byte strings).
+  try {
+    key = decodeURIComponent(key);
+  } catch {
+    // Keep the raw value when it is not valid percent-encoding.
+  }
+  if (!key.trim()) return null;
+  return syncKvKey(await sha256Hex(key));
+}
+
+async function handleSyncGet(request, env) {
+  if (!env.MADAMIS_DATA) {
+    return jsonResponse({ error: "server_not_configured" }, 500, request, env);
+  }
+  const kvKey = await syncKeyFromRequest(request);
+  if (!kvKey) {
+    return jsonResponse({ error: "missing_sync_key" }, 400, request, env);
+  }
+  const raw = await env.MADAMIS_DATA.get(kvKey);
+  if (!raw) {
+    return jsonResponse(
+      { version: 3, updatedAt: 0, records: [] },
+      200,
+      request,
+      env
+    );
+  }
+  try {
+    const data = JSON.parse(raw);
+    return jsonResponse(
+      {
+        version: 3,
+        updatedAt:
+          typeof data?.updatedAt === "number" ? data.updatedAt : 0,
+        records: Array.isArray(data?.records) ? data.records : [],
+      },
+      200,
+      request,
+      env
+    );
+  } catch {
+    return jsonResponse(
+      { version: 3, updatedAt: 0, records: [] },
+      200,
+      request,
+      env
+    );
+  }
+}
+
+async function handleSyncPut(request, env) {
+  if (!env.MADAMIS_DATA) {
+    return jsonResponse({ error: "server_not_configured" }, 500, request, env);
+  }
+  const kvKey = await syncKeyFromRequest(request);
+  if (!kvKey) {
+    return jsonResponse({ error: "missing_sync_key" }, 400, request, env);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: "invalid_json" }, 400, request, env);
+  }
+  const checked = validateSyncPayload(body);
+  if (!checked.ok) {
+    return jsonResponse({ error: checked.error }, 400, request, env);
+  }
+  // Rollback guard: only accept data at least as new as what is stored.
+  const raw = await env.MADAMIS_DATA.get(kvKey);
+  if (raw) {
+    try {
+      const current = JSON.parse(raw);
+      if (
+        typeof current?.updatedAt === "number" &&
+        checked.value.updatedAt < current.updatedAt
+      ) {
+        return jsonResponse(
+          { error: "stale", updatedAt: current.updatedAt },
+          409,
+          request,
+          env
+        );
+      }
+    } catch {
+      // A broken stored value must not block syncing forever; overwrite it.
+    }
+  }
+  await env.MADAMIS_DATA.put(kvKey, JSON.stringify(checked.value));
+  return jsonResponse(
+    { ok: true, updatedAt: checked.value.updatedAt },
+    200,
+    request,
+    env
+  );
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -256,6 +365,20 @@ export default {
     if (request.method === "POST" && url.pathname === "/search") {
       try {
         return await handleSearch(request, env);
+      } catch {
+        return jsonResponse({ error: "internal_error" }, 500, request, env);
+      }
+    }
+    if (url.pathname === "/sync" && request.method === "GET") {
+      try {
+        return await handleSyncGet(request, env);
+      } catch {
+        return jsonResponse({ error: "internal_error" }, 500, request, env);
+      }
+    }
+    if (url.pathname === "/sync" && request.method === "PUT") {
+      try {
+        return await handleSyncPut(request, env);
       } catch {
         return jsonResponse({ error: "internal_error" }, 500, request, env);
       }

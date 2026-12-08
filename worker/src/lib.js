@@ -117,3 +117,64 @@ return JSON.parse(text.slice(start, end + 1));
 return null;
 }
 }
+
+/* ---------- Cross-device sync (data stored in KV, keyed by passphrase) ---------- */
+
+// Upper bound for one sync payload. The app holds at most a few hundred
+// records in practice; this guards the KV value size (25 MiB limit).
+export const SYNC_MAX_RECORDS = 5000;
+
+// SHA-256 of the sync passphrase, hex encoded. The passphrase itself is
+// never stored on the server; only this hash becomes part of the KV key.
+// Uses Web Crypto, which exists both in Workers and in Node 19+.
+export async function sha256Hex(text) {
+const data = new TextEncoder().encode(String(text || ""));
+const digest = await crypto.subtle.digest("SHA-256", data);
+return [...new Uint8Array(digest)]
+.map((b) => b.toString(16).padStart(2, "0"))
+.join("");
+}
+
+export function syncKvKey(hash) {
+return `data:${hash}`;
+}
+
+// Validate a PUT /sync body. Returns { ok: true, value } with a normalized
+// payload, or { ok: false, error } with a short machine-readable reason.
+// Top-level updatedAt must be a number (milliseconds since epoch) so the
+// server can compare freshness without date parsing. Each record must
+// carry a string id and a present updatedAt (ISO string or number).
+export function validateSyncPayload(body) {
+if (!body || typeof body !== "object" || Array.isArray(body)) {
+return { ok: false, error: "invalid_body" };
+}
+if (typeof body.updatedAt !== "number" || !Number.isFinite(body.updatedAt)) {
+return { ok: false, error: "invalid_updated_at" };
+}
+if (!Array.isArray(body.records)) {
+return { ok: false, error: "invalid_records" };
+}
+if (body.records.length > SYNC_MAX_RECORDS) {
+return { ok: false, error: "too_many_records" };
+}
+for (const r of body.records) {
+if (!r || typeof r !== "object" || Array.isArray(r)) {
+return { ok: false, error: "invalid_record" };
+}
+if (typeof r.id !== "string" || !r.id) {
+return { ok: false, error: "invalid_record_id" };
+}
+const u = r.updatedAt;
+if (!(typeof u === "string" && u) && !(typeof u === "number" && Number.isFinite(u))) {
+return { ok: false, error: "invalid_record_updated_at" };
+}
+}
+return {
+ok: true,
+value: {
+version: 3,
+updatedAt: body.updatedAt,
+records: body.records,
+},
+};
+}

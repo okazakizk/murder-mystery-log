@@ -1,33 +1,100 @@
-# マダミス記録 リンク検索Worker セットアップ手順
+# マダミス記録 リンク検索＋同期 Worker（v1.3.0）
 
-静的版マダミス記録の「リンクを探す」機能の窓口になる Cloudflare Worker です。
-シナリオ名を受け取り、Tavily（Web検索）と Groq（AI判定）で商品ページ候補を返します。
+マダミス記録アプリの「リンクを探す」機能と、端末間の「同期」機能の窓口になる Cloudflare Worker です。
+
+- リンク検索：シナリオ名を受け取り、Tavily（Web検索）と Groq（AI判定）で商品ページ候補を返します。
+- 同期：スマホとPCなど複数端末で、同じ記録を見られるようにします。記録は Cloudflare の保存場所（KV）に置かれ、利用者ごとの「同期の合言葉」を鍵にして出し入れします。合言葉そのものはサーバーに保存されません（ハッシュ化した値だけが保存場所の鍵になります）。
+
 APIキーはこのWorkerのSecretにだけ置き、配布するページには含まれません。
 
-## 用意するもの
-- Tavily の APIキー（無料プランで月1,000検索まで。カード不要）
-  https://app.tavily.com でアカウント作成 → API Keys から発行
-- Groq の APIキー（既存のものがあれば流用可。無くても検索は動きますが、AI判定なしになります）
-- アクセストークン（自分で決める合言葉。アプリ側の設定にも同じものを入れます）
+---
 
-## 手順
+## 今回（v1.3.0）の変更内容
+
+- 端末間の同期（GET／PUT `/sync`）を追加しました。
+- リンク検索の動きは前回（v1.1.0相当）から変えていません。
+
+## 更新方法（いま使っているWorkerを v1.3.0 にする）
+
+用意するもの：このZIPを解凍したフォルダ一式。
+
+### 手順1：ファイルの上書き
+
+1. ZIPを解凍します。
+2. 解凍した中身（`README.md`、`package.json`、`src` フォルダ、`test` フォルダ）を、**今使っている Worker のフォルダ**（`madamis-link-worker` など）に上書きコピーします。
+   - フォルダ名は変えないでください。
+   - **`wrangler.toml` はこのZIPに含まれていません。** 今のフォルダにある `wrangler.toml` はそのまま残してください（あなたの環境の実値が入っているため、上書きすると動かなくなります）。
+   - `node_modules` フォルダはコピーしません（無くて構いません）。
+
+### 手順2：同期の保存場所（KV）を作る
+
+Worker のフォルダで PowerShell を開き（フォルダのアドレスバーに `powershell` と入力して Enter）、次を実行します。
+
+```
+npx.cmd wrangler kv namespace create MADAMIS_DATA
+```
+
+- 実行すると、画面に `id = "xxxxxxxx..."` のような行が表示されます。この **id の値を控えてください**（次の手順で使います）。
+- 「already exists（既にあります）」と出た場合は、作成済みということです。その場合は次を実行すると id が確認できます：
+  ```
+  npx.cmd wrangler kv namespace list
+  ```
+
+### 手順3：wrangler.toml に数行を追記する
+
+今のフォルダにある `wrangler.toml` をメモ帳で開き、**末尾に** 次の3行をそのまま貼り足して保存します（`id` の値は手順2で控えたものに置き換えます）。
+
+```
+[[kv_namespaces]]
+binding = "MADAMIS_DATA"
+id = "ここに手順2のidを貼る"
+```
+
+- 既に同じ内容が書いてある場合は、追記は不要です（二重に書かないでください）。
+- `wrangler.toml` の他の行は書き換えないでください。
+
+### 手順4：公開する（デプロイ）
+
+同じ PowerShell で次を実行します。
+
+```
+npx.cmd wrangler deploy
+```
+
+- Secret（TAVILY_API_KEY など）の登録し直しは不要です。前回の設定がそのまま使われます。
+- 表示される Worker のアドレス（`https://madamis-link-search.<あなた>.workers.dev`）は前回と同じはずです。変わっていなければ、アプリ側の接続先も書き換え不要です。
+
+## 動作確認
+
+1. アプリをスマホとPCの両方で開きます。
+2. 両方とも「データ」画面の「同期」の欄に、**同じ「同期の合言葉」**を入れて保存します（リンク検索の合言葉とは別のもので構いません）。
+   - 合言葉は推測されにくいものにしてください。**忘れると、その合言葉のデータ置き場には二度と入れません。**パスワード管理アプリなどに控えてください。
+3. 片方で記録を1件追加します。
+4. もう片方でアプリを開き直す（または「今すぐ同期」を押す）と、同じ記録が表示されれば成功です。
+
+## 初めてWorkerを作る場合
+
 1. このフォルダをPCに置き、ターミナルで開く。
 2. `npx wrangler login`（初回のみ）
 3. Secretを3つ登録する（値は画面の指示に従って貼る。チャット等に貼らないこと）:
-   - `npx wrangler secret put TAVILY_API_KEY`
-   - `npx wrangler secret put GROQ_API_KEY`（使う場合）
-   - `npx wrangler secret put APP_ACCESS_TOKEN`（自分で決めた合言葉）
-4. `npx wrangler deploy`
-5. 表示されたURL（https://madamis-link-search.<あなた>.workers.dev）を控える。
-6. マダミス記録アプリの設定に、Worker URL とアクセストークンを入力する。
+   - `npx wrangler secret put TAVILY_API_KEY`（https://app.tavily.com で発行。無料プランで月1,000検索まで、カード不要）
+   - `npx wrangler secret put GROQ_API_KEY`（使う場合。無くても検索は動きますがAI判定なしになります）
+   - `npx wrangler secret put APP_ACCESS_TOKEN`（リンク検索用に自分で決めた合言葉）
+4. 上の「手順2（KV作成）」「手順3（wrangler.toml追記）」を行う。
+   - 初回は `wrangler.toml` の ALLOWED_ORIGINS が、アプリを置く場所（GitHub PagesのURL）に合っているか確認してください。
+5. `npx wrangler deploy`
+6. 表示されたURLを控え、アプリ側の接続先（配布時は index.html の LINK_SEARCH_ENDPOINT／LINK_SEARCH_TOKEN）に使います。
 
-## 更新方法（v1.1.0：検索の高速化）
-1. このフォルダの中身を、既存の `madamis-link-worker` フォルダに上書きコピーする（フォルダ名は変えない）
-2. そのフォルダで PowerShell を開き、`npx.cmd wrangler deploy` を実行する
-3. Secret の登録し直しは不要（前回の設定がそのまま使われます）
-変更内容：検索を並行実行に変更、検索クエリを最大2つに削減、同じタイトルの再検索はキャッシュ（最大7日）から返すようにして高速化。
+## 困ったとき
+
+- **同期しても記録が見えない** → 両端末で同じ合言葉を入れたか確認してください。1文字でも違うと別の置き場になります（エラーにはならず、ただ記録が見えません）。
+- **同期がエラーになる** → 手順3の追記（`[[kv_namespaces]]`）が保存されているか、`id` が手順2の値と一致しているかを確認し、もう一度 `npx.cmd wrangler deploy` を実行してください。
+- **リンク候補が出なくなった** → ALLOWED_ORIGINS にアプリのアドレス（https://okazakizk.github.io）が含まれているか、Secret が消えていないかを確認してください。
+- **wrangler.toml を消してしまった／上書きしてしまった** → アプリが動かなくなります。慌てず、控えてある値（KVの id など）で作り直せるので、作業を止めて相談してください。
 
 ## 注意
-- wrangler.toml の ALLOWED_ORIGINS は、アプリを置く場所（GitHub PagesのURL）に合わせてあります。PagesのURLが違う場合は書き換えてからデプロイしてください。
-- このWorkerは新規作成用です。既存の voice-ai-chat Worker とは別物で、上書きしません。
-- テスト: `npm test`（スコア計算などの単体テスト）
+
+- 同期の保存場所（KV）には無料枠があり、書き込みは **1日1,000回まで**（このWorkerを使う全員で共有）です。普通の使い方では十分な量ですが、アプリは変更を数秒分まとめてから送る作りになっています。
+- 同じ記録を2端末で同時に編集すると、後から同期した方の内容で上書きされることがあります。大事な記録はバックアップ保存も併用してください。
+- このWorkerは voice-ai-chat Worker とは別物で、上書きしません。
+- テスト: `npm test`（リンク検索のスコア計算と、同期の保存・取得・検証の単体テスト）
