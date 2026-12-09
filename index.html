@@ -573,6 +573,53 @@
   #fOutcomeSeg button{ flex:1 1 40%; }
   .sealed-part + .sealed-part{ margin-top:12px; }
   .sealed-part .sk{ font-size:var(--fs-xs); color:var(--ink-3); font-weight:700; letter-spacing:.12em; margin-bottom:4px; }
+  /* ---------- 軸別評価（バッチB） ---------- */
+  .axisrow{ display:flex; align-items:center; gap:8px; padding:2px 0; }
+  .axisrow .axislabel{ width:76px; flex:none; font-size:var(--fs-md); font-weight:700; }
+  .axisitem{ display:inline-block; margin-right:16px; white-space:nowrap; }
+  /* ---------- 統計の追加表示（バッチB） ---------- */
+  .statgroup{ margin-bottom:16px; }
+  .statgroup:last-child{ margin-bottom:0; }
+  .stathead{ font-size:var(--fs-md); font-weight:700; color:var(--ink-2); letter-spacing:.06em; margin-bottom:4px; }
+  .statrow{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:6px 2px; border-bottom:1px dashed var(--line); font-size:var(--fs-md); }
+  .statrow b{ font-family:"Shippori Mincho B1", serif; color:var(--enji-bright); }
+  @media (prefers-color-scheme: dark){ .statrow b{ color:var(--gold-soft); } }
+  /* ---------- 予定日・期限切れ（バッチC） ---------- */
+  .tag.overdue{ color:var(--danger); border-color:var(--danger); font-weight:700; }
+  .overdue-note{ color:var(--danger); font-size:var(--fs-sm); font-weight:700; }
+  /* ---------- カレンダー（バッチC） ---------- */
+  .calbar{ margin:0 0 8px; display:flex; align-items:center; gap:8px; }
+  .calhead{ display:flex; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+  .caltitle{ font-family:"Shippori Mincho B1", serif; font-weight:800; font-size:var(--fs-lg); margin:0 auto; }
+  .callegend{ font-size:var(--fs-sm); color:var(--ink-2); margin:0 0 8px; display:flex; gap:16px; flex-wrap:wrap; }
+  .callegend .dot{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:1px; }
+  .callegend .dot.played{ background:var(--enji); }
+  .callegend .dot.want{ background:var(--gold); }
+  .calweek, .calgrid{ display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:4px; }
+  .calweek span{ text-align:center; font-size:var(--fs-xs); color:var(--ink-3); font-weight:700; padding:4px 0; }
+  .calcell{
+    min-height:46px; border:1px solid var(--line); background:var(--card); border-radius:var(--r-sm);
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+    padding:4px 2px; color:var(--ink); font-size:var(--fs-sm); min-width:0;
+  }
+  button.calcell:hover{ border-color:var(--gold); }
+  .calcell.emptycell{ border-color:transparent; background:transparent; }
+  .calcell.today{ border-color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold); }
+  .calcell.sel{ background:var(--chip); border-color:var(--enji); }
+  .calcell .dots{ display:flex; gap:3px; margin-top:4px; min-height:8px; flex-wrap:wrap; justify-content:center; }
+  .calcell .dot{ width:8px; height:8px; border-radius:50%; display:block; }
+  .calcell .dot.played{ background:var(--enji); }
+  .calcell .dot.want{ background:var(--gold); }
+  .calday{ margin-top:12px; }
+  .calitem{
+    display:flex; gap:8px; align-items:center; width:100%; text-align:left;
+    background:var(--card); border:1px solid var(--line); border-radius:var(--r-md);
+    padding:10px 12px; margin-top:8px; color:var(--ink); font-size:var(--fs-md);
+  }
+  .calitem:hover{ border-color:var(--gold); }
+  /* ---------- シェアカード（バッチB） ---------- */
+  .sharearea{ margin-top:16px; }
+  .shareimg{ max-width:100%; height:auto; border:1px solid var(--line-strong); border-radius:var(--r-md); display:block; }
   .hidden{ display:none !important; }
 </style>
 </head>
@@ -648,6 +695,9 @@
       <button class="chipbtn" data-cat="other" aria-pressed="false">その他</button>
       <button class="chipbtn" id="hostChip" aria-pressed="false">回せます <span id="hostCount">0</span>件</button>
     </div>
+    <div class="calbar">
+      <button type="button" class="btn small" id="calToggleBtn" aria-pressed="false">カレンダーで見る</button>
+    </div>
     <p class="listmeta"><span id="listCount"></span><span id="listAvg"></span></p>
     <div class="filterbar hidden" id="filterBar" aria-live="polite">
       <span id="filterBarText"></span>
@@ -655,6 +705,18 @@
       <button type="button" class="btn small" id="filterClearBtn">絞り込みを解除</button>
     </div>
     <div class="grid" id="cardGrid"></div>
+    <div id="calPanel" class="hidden">
+      <div class="calhead">
+        <button type="button" class="btn small" id="calPrevBtn">‹ 前月</button>
+        <span class="caltitle" id="calTitle"></span>
+        <button type="button" class="btn small" id="calNextBtn">翌月 ›</button>
+        <button type="button" class="btn small ghost" id="calTodayBtn">今月へ戻る</button>
+      </div>
+      <p class="callegend"><span><i class="dot played"></i>プレイした日</span><span><i class="dot want"></i>遊ぶ予定の日</span></p>
+      <div class="calweek" aria-hidden="true"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+      <div class="calgrid" id="calGrid"></div>
+      <div class="calday" id="calDayList"></div>
+    </div>
     <div class="empty hidden" id="emptyState">
       <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M14 78c10-3 14-12 13-24-8 1-14-3-16-10C9 52 10 68 14 78Z"/><path d="M82 78c-10-3-14-12-13-24 8 1 14-3 16-10 2 8 1 24-3 34Z"/><ellipse cx="48" cy="40" rx="21" ry="24"/><circle cx="41" cy="36" r="3" fill="currentColor"/><circle cx="55" cy="36" r="3" fill="currentColor"/><path d="M40 52c3 3 13 3 16 0" stroke-linecap="round"/><path d="M27 20c6-6 14-9 21-9s15 3 21 9" stroke-linecap="round"/></svg>
       <h3 id="emptyTitle">まだファイルがありません</h3>
@@ -745,6 +807,12 @@
     </div>
 
     <div class="datasec">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 20V10M11 20V4M17 20v-8M3 20h18"/></svg>集計</h3>
+      <p>プレイ済みの記録から、成果・評価・立場の内訳を表示します。</p>
+      <div id="playStats"></div>
+    </div>
+
+    <div class="datasec">
       <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.7c2.3.2 4.1 1.6 4.7 4.3"/></svg>同卓メンバー</h3>
       <p>プレイ済みの記録から、メンバーごとに一緒に遊んだ本数を多い順に表示します。名前を押すと、そのメンバーの記録一覧へ移動します。</p>
       <div class="memberstats" id="memberStats"></div>
@@ -819,6 +887,11 @@
           </div>
         </div>
       </div>
+      <div class="field want-only">
+        <label for="fPlanned">予定日（任意）</label>
+        <input type="date" id="fPlanned" />
+        <p class="hint">遊ぶ予定の日です。カレンダーにも印が付きます。プレイ済みに移すときは引き継がれません。</p>
+      </div>
       <div class="fgrid">
         <div class="field played-only">
           <label>立場</label>
@@ -863,6 +936,11 @@
       <div class="field played-only">
         <label>星評価</label>
         <div class="starinput" id="fStars"></div>
+      </div>
+      <div class="field played-only">
+        <label>軸別評価（任意）</label>
+        <div id="fRatings"></div>
+        <p class="hint">総合とは別に、4つの軸で5段階まで付けられます。空欄（未評価）のまま保存しても大丈夫です。</p>
       </div>
       <div class="fgrid">
         <div class="field">
@@ -1036,6 +1114,14 @@ var LS_KEY = "madamis-records:v1";
 var CATS = { madamis:"マダミス", story:"ストプレ", other:"その他" };
 var PLACES = { package:"パッケージ", online:"オンライン", store:"店舗", other:"その他" };
 var OUTCOMES = { solved:"犯人を当てた", missed:"当てられなかった", na:"該当なし" };
+/* 軸別評価の4軸（バッチB） */
+var AXES = [
+  { key:"story", label:"ストーリー" },
+  { key:"deduction", label:"推理" },
+  { key:"immersion", label:"没入感" },
+  { key:"difficulty", label:"難易度" }
+];
+function emptyRatings(){ return { story:0, deduction:0, immersion:0, difficulty:0 }; }
 
 var records = [];
 var view = "played";           // played | want | data | detail
@@ -1048,7 +1134,10 @@ var detailId = null;
 var spoilerOpen = false;
 var pendingImport = null;      // {records:[...], dups:Set of index}
 var confirmAction = null;
-var formState = { status:"played", category:"madamis", role:"", rating:0, place:"", outcome:"" };
+var formState = { status:"played", category:"madamis", role:"", rating:0, ratings:emptyRatings(), place:"", outcome:"" };
+var calMode = false;           // 一覧のカレンダー表示中かどうか（バッチC）
+var calCursor = null;          // カレンダーが表示中の月 {y, m}（mは0始まり）
+var calSelected = "";          // カレンダーで選んだ日 "YYYY-MM-DD"
 var formLinks = [];            // 編集中のリンク [{url, label}]（最大5件）
 var selectedMap = {};          // 一括変更で選択中の記録ID（id -> true）。チェックが1件以上入っている間だけ選択バーが出る
 var bulkView = "played";       // 一括変更パネルを開いたときの一覧ビュー
@@ -1116,6 +1205,12 @@ function siteName(url){
   for(var k in known){ if(host.slice(-(k.length+1)) === "." + k) return known[k]; }
   return host;
 }
+/* 軸別評価（バッチB）：4軸それぞれ0〜5。未評価は0。古い記録には項目自体が無いので0で補う */
+function normalizeRatings(v){
+  function n(x){ x = parseInt(x, 10); return (isNaN(x) || x < 0 || x > 5) ? 0 : x; }
+  v = (v && typeof v === "object") ? v : {};
+  return { story:n(v.story), deduction:n(v.deduction), immersion:n(v.immersion), difficulty:n(v.difficulty) };
+}
 function normalize(r){
   r = r || {};
   var rating = parseInt(r.rating, 10);
@@ -1127,12 +1222,15 @@ function normalize(r){
     id: s(r.id) || uid(),
     title: s(r.title).trim(),
     playedDate: s(r.playedDate),
+    /* バッチC：「遊びたい」の予定日（任意）。プレイ済みでは使わない */
+    plannedDate: s(r.plannedDate),
     category: cat,
     author: s(r.author),
     series: s(r.series),
     characterName: s(r.characterName),
     role: role,
     rating: rating,
+    ratings: normalizeRatings(r.ratings),
     outcome: OUTCOMES[r.outcome] ? r.outcome : "",
     endingName: s(r.endingName),
     hostExcluded: !!r.hostExcluded,
@@ -1433,6 +1531,15 @@ function fmtDate(d){
   if(m) return m[1] + "/" + m[2] + "/" + m[3];
   return d;
 }
+function pad2(n){ return (n < 10 ? "0" : "") + n; }
+function todayStr(){
+  var d = new Date();
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+/* 「遊びたい」の予定日が今日より前なら期限切れ（バッチC） */
+function isOverdue(r){
+  return r.status === "want" && !!r.plannedDate && r.plannedDate < todayStr();
+}
 function starsHTML(rating){
   var out = "";
   for(var i=1;i<=5;i++) out += (i<=rating) ? "★" : '<span class="off">★</span>';
@@ -1533,6 +1640,18 @@ function renderList(){
   updateHostChip();
   updateFilterBar();
   if(view !== "played" && view !== "want") return;
+  /* カレンダー表示中はカード一覧の代わりにカレンダーを描く（バッチC） */
+  var calPanel = document.getElementById("calPanel");
+  if(calMode){
+    document.getElementById("cardGrid").innerHTML = "";
+    document.getElementById("emptyState").classList.add("hidden");
+    calPanel.classList.remove("hidden");
+    document.getElementById("listCount").textContent = "カレンダー表示中";
+    document.getElementById("listAvg").textContent = "";
+    renderCalendar();
+    return;
+  }
+  calPanel.classList.add("hidden");
   var list = currentList();
   var grid = document.getElementById("cardGrid");
   var empty = document.getElementById("emptyState");
@@ -1594,6 +1713,10 @@ function renderList(){
     if(r.members) who += (who ? '　' : '') + '同卓：' + esc(r.members);
     if(who) line2 += '<span class="card-who">' + who + '</span>';
     var tags = "";
+    if(r.status==="want" && r.plannedDate){
+      tags += '<span class="tag">予定 ' + esc(fmtDate(r.plannedDate)) + '</span>';
+      if(isOverdue(r)) tags += '<span class="tag overdue">予定日を過ぎています</span>';
+    }
     if(r.genre) tags += '<span class="tag">' + esc(r.genre) + '</span>';
     if(r.playedPlace) tags += '<span class="tag">' + PLACES[r.playedPlace] + '</span>';
     if(r.links && r.links.length) tags += '<span class="tag link">' + (r.links.length > 1 ? 'リンク ' + r.links.length + '件' : '商品ページあり') + '</span>';
@@ -1629,7 +1752,132 @@ function renderList(){
     });
   });
 }
-function renderAll(){ renderSummary(); renderMemberStats(); renderList(); }
+function renderAll(){ renderSummary(); renderMemberStats(); renderPlayStats(); renderList(); }
+
+/* ---------- カレンダー表示（バッチC） ----------
+   プレイ日（プレイ済み）と予定日（遊びたい）のある日に印を付ける月表示。
+   一覧パネルの表示モードとして切り替え、タブ構成は変えない */
+function renderCalendar(){
+  if(!calCursor){
+    var n0 = new Date();
+    calCursor = { y: n0.getFullYear(), m: n0.getMonth() };
+  }
+  document.getElementById("calTitle").textContent = calCursor.y + "年" + (calCursor.m + 1) + "月";
+  var marks = {};
+  liveRecords().forEach(function(r){
+    var d = "", kind = "";
+    if(r.status === "played" && r.playedDate){ d = r.playedDate; kind = "played"; }
+    else if(r.status === "want" && r.plannedDate){ d = r.plannedDate; kind = "want"; }
+    if(!d) return;
+    (marks[d] = marks[d] || []).push(kind);
+  });
+  var startDow = new Date(calCursor.y, calCursor.m, 1).getDay();
+  var daysInMonth = new Date(calCursor.y, calCursor.m + 1, 0).getDate();
+  var todayS = todayStr();
+  var cells = "";
+  for(var i = 0; i < startDow; i++) cells += '<span class="calcell emptycell" aria-hidden="true"></span>';
+  for(var dn = 1; dn <= daysInMonth; dn++){
+    var ds = calCursor.y + "-" + pad2(calCursor.m + 1) + "-" + pad2(dn);
+    var mk = marks[ds] || [];
+    var dots = "";
+    mk.slice(0, 4).forEach(function(kind){ dots += '<i class="dot ' + kind + '"></i>'; });
+    cells += '<button type="button" class="calcell' + (ds === todayS ? " today" : "") + (ds === calSelected ? " sel" : "")
+      + '" data-calday="' + ds + '" aria-label="' + fmtDate(ds) + (mk.length ? "（記録" + mk.length + "件）" : "") + '">'
+      + '<span>' + dn + '</span><span class="dots">' + dots + '</span></button>';
+  }
+  var grid = document.getElementById("calGrid");
+  grid.innerHTML = cells;
+  Array.prototype.forEach.call(grid.querySelectorAll("[data-calday]"), function(b){
+    b.addEventListener("click", function(){
+      calSelected = b.getAttribute("data-calday");
+      renderCalendar();
+    });
+  });
+  renderCalDayList();
+}
+function renderCalDayList(){
+  var box = document.getElementById("calDayList");
+  if(!calSelected){
+    box.innerHTML = '<p class="search-note">日を押すと、その日の記録が表示されます。</p>';
+    return;
+  }
+  var items = liveRecords().filter(function(r){
+    return (r.status === "played" && r.playedDate === calSelected)
+        || (r.status === "want" && r.plannedDate === calSelected);
+  });
+  if(!items.length){
+    box.innerHTML = '<p class="search-note">' + esc(fmtDate(calSelected)) + ' の記録はありません。</p>';
+    return;
+  }
+  box.innerHTML = '<div class="stathead">' + esc(fmtDate(calSelected)) + ' の記録（' + items.length + '件）</div>'
+    + items.map(function(r){
+      return '<button type="button" class="calitem" data-calopen="' + r.id + '">'
+        + '<span class="tag">' + (r.status === "played" ? "プレイ済み" : "遊びたい・予定") + '</span>'
+        + '<span>' + esc(r.title) + '</span></button>';
+    }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll("[data-calopen]"), function(b){
+    b.addEventListener("click", function(){ showDetail(b.getAttribute("data-calopen")); });
+  });
+}
+function calMove(delta){
+  if(!calCursor){
+    var n0 = new Date();
+    calCursor = { y: n0.getFullYear(), m: n0.getMonth() };
+  }
+  var m = calCursor.m + delta;
+  calCursor = { y: calCursor.y + Math.floor(m / 12), m: ((m % 12) + 12) % 12 };
+  renderCalendar();
+}
+document.getElementById("calToggleBtn").addEventListener("click", function(){
+  calMode = !calMode;
+  this.setAttribute("aria-pressed", calMode ? "true" : "false");
+  this.textContent = calMode ? "一覧で見る" : "カレンダーで見る";
+  renderList();
+});
+document.getElementById("calPrevBtn").addEventListener("click", function(){ calMove(-1); });
+document.getElementById("calNextBtn").addEventListener("click", function(){ calMove(1); });
+document.getElementById("calTodayBtn").addEventListener("click", function(){
+  var n = new Date();
+  calCursor = { y: n.getFullYear(), m: n.getMonth() };
+  calSelected = todayStr();
+  renderCalendar();
+});
+
+/* ---------- 統計の追加表示（バッチB） ----------
+   月別件数は過去にユーザー判断で削除した経緯があるため、ここには入れない */
+function renderPlayStats(){
+  var box = document.getElementById("playStats");
+  if(!box) return;
+  var played = liveRecords().filter(function(r){ return r.status === "played"; });
+  if(!played.length){
+    box.innerHTML = '<p class="memberempty">まだプレイ済みの記録がありません。</p>';
+    return;
+  }
+  var oc = { solved:0, missed:0, na:0, unset:0 };
+  var dist = [0, 0, 0, 0, 0, 0];
+  var roles = { PL:0, GM:0, unset:0 };
+  played.forEach(function(r){
+    if(r.outcome && OUTCOMES[r.outcome]) oc[r.outcome]++; else oc.unset++;
+    dist[r.rating]++;
+    if(r.role === "PL") roles.PL++; else if(r.role === "GM") roles.GM++; else roles.unset++;
+  });
+  function row(label, n){
+    return '<div class="statrow"><span>' + label + '</span><b>' + n + '件</b></div>';
+  }
+  var html = '<div class="statgroup"><div class="stathead">成果の内訳</div>'
+    + row("犯人を当てた", oc.solved)
+    + row("当てられなかった", oc.missed)
+    + row("該当なし", oc.na)
+    + row("未設定", oc.unset) + '</div>';
+  html += '<div class="statgroup"><div class="stathead">評価の分布</div>';
+  for(var st = 5; st >= 1; st--) html += row("★" + st, dist[st]);
+  html += row("未評価", dist[0]) + '</div>';
+  html += '<div class="statgroup"><div class="stathead">立場の内訳</div>'
+    + row("PL", roles.PL)
+    + row("GM", roles.GM)
+    + row("未設定", roles.unset) + '</div>';
+  box.innerHTML = html;
+}
 
 /* ---------- 絞り込み状態の明示と解除 ---------- */
 /* メンバー絞り込み・「回せます」表示は、効いている間ずっとバーで明示する。
@@ -1833,6 +2081,12 @@ document.getElementById("bulkApplyBtn").addEventListener("click", function(){
 function setView(v){
   view = v;
   if(v !== "played") hostFilter = false;
+  /* タブを切り替えたらカレンダー表示は解除してカード一覧に戻す */
+  if(calMode){
+    calMode = false;
+    var ctb = document.getElementById("calToggleBtn");
+    if(ctb){ ctb.setAttribute("aria-pressed", "false"); ctb.textContent = "カレンダーで見る"; }
+  }
   selectedMap = {};
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
     t.setAttribute("aria-selected", t.getAttribute("data-view")===v ? "true" : "false");
@@ -1933,6 +2187,11 @@ function renderDetailPage(r){
     /* 遊びたい段階では「遊ぶ計画」に要る情報だけを出す。プレイ日・立場・場所・
        推理の結果・評価などプレイ済み前提の行を「未設定」で並べない */
     rows += fieldRow("種別", CATS[r.category]);
+    if(r.plannedDate && isOverdue(r)){
+      rows += fieldRowHTML("予定日", esc(fmtDate(r.plannedDate)) + ' <span class="overdue-note">予定日を過ぎています</span>');
+    }else{
+      rows += fieldRow("予定日", r.plannedDate ? fmtDate(r.plannedDate) : "");
+    }
     rows += fieldRow("作者・制作サークル", r.author, "full");
     rows += fieldRow("シリーズ名", r.series);
     rows += fieldRow("ジャンル", r.genre);
@@ -1954,6 +2213,13 @@ function renderDetailPage(r){
   rows += fieldRowHTML("評価", r.rating > 0
     ? '<span class="stars">' + starsHTML(r.rating) + '</span>'
     : '<span class="unset">未設定</span>');
+  /* 軸別評価（バッチB）：設定済みの軸だけを出す。全軸未設定なら行ごと出さない */
+  var axSet = AXES.filter(function(ax){ return r.ratings && r.ratings[ax.key] > 0; });
+  if(axSet.length){
+    rows += fieldRowHTML("軸別評価", axSet.map(function(ax){
+      return '<span class="axisitem">' + ax.label + ' <span class="stars sm">' + starsHTML(r.ratings[ax.key]) + '</span></span>';
+    }).join(""), "full");
+  }
   }
   var spoiler = "";
   var hasSealed = !!(r.spoilerImpressions || r.endingName);
@@ -1971,6 +2237,7 @@ function renderDetailPage(r){
       + '<button type="button" class="btn small danger" id="unsealBtn">封印を解いて読む</button></div></div>';
   }
   var actionBtns = "";
+  actionBtns += '<button type="button" class="btn" id="detailShareBtn">シェアカードを作る</button>';
   if(r.status==="want") actionBtns += '<button type="button" class="btn gold" id="detailMoveBtn">プレイ済みに移動</button>';
   if(r.status==="played"){
     actionBtns += '<button type="button" class="btn" id="detailHostBtn">'
@@ -2014,6 +2281,7 @@ function renderDetailPage(r){
     + '</div><div>'
     + linksHtml
     + '</div></div>'
+    + '<div class="sharearea" id="shareArea"></div>'
     + '<div class="dangerzone">'
     + '<button type="button" class="dz-toggle" id="detailDangerToggle" aria-expanded="false" aria-controls="detailDangerBody">この記録を削除する</button>'
     + '<div class="dz-body hidden" id="detailDangerBody"><p>削除すると元に戻せません。</p>'
@@ -2047,9 +2315,12 @@ function renderDetailPage(r){
   if(mv) mv.addEventListener("click", function(){
     r.status = "played";
     if(!r.playedDate) r.playedDate = new Date().toISOString().slice(0,10);
+    r.plannedDate = "";   /* 予定日は引き継がない（プレイ日を使う） */
     touch(r);
     save(); renderDetailPage(r); renderSummary(); toast("「記録」へ移動しました");
   });
+  var shb = document.getElementById("detailShareBtn");
+  if(shb) shb.addEventListener("click", function(){ generateShareCard(r); });
   var hb = document.getElementById("detailHostBtn");
   if(hb) hb.addEventListener("click", function(){
     r.hostExcluded = !r.hostExcluded;
@@ -2057,6 +2328,116 @@ function renderDetailPage(r){
     save(); renderDetailPage(r); renderSummary();
     toast(r.hostExcluded ? "「回せます」リストから外しました" : "「回せます」リストに戻しました");
   });
+}
+/* ---------- シェアカード（バッチB） ----------
+   詳細から、その記録の紹介画像を Canvas で描いて保存できるようにする。
+   載せるのはネタバレに触れない情報だけ（タイトル・種別・日付・立場・キャラ・
+   総合評価・作者・シリーズ・ジャンル）。感想・ネタバレ感想・エンディング名は
+   この関数では一切参照しない。失敗しても本体の動作には影響させない */
+function generateShareCard(r){
+  var area = document.getElementById("shareArea");
+  if(!area) return;
+  try{
+    var W = 1200, H = 630;
+    var cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext("2d");
+    if(!ctx) throw new Error("canvas unavailable");
+    /* 地色と二重の罫（事件ファイルの表紙の意匠） */
+    ctx.fillStyle = "#f4ecdb"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#fcf7ea"; ctx.fillRect(28, 28, W - 56, H - 56);
+    ctx.strokeStyle = "#7c2230"; ctx.lineWidth = 5; ctx.strokeRect(28, 28, W - 56, H - 56);
+    ctx.strokeStyle = "#a3894f"; ctx.lineWidth = 2; ctx.strokeRect(44, 44, W - 88, H - 88);
+    var X = 84, maxW = W - 168;
+    /* 見出し */
+    ctx.fillStyle = "#8a6520";
+    ctx.font = '700 25px "Zen Kaku Gothic New", sans-serif';
+    ctx.fillText("CASE FILE — MURDER MYSTERY LOG", X, 108);
+    ctx.fillStyle = "#7c2230"; ctx.fillRect(X, 126, 120, 5);
+    /* タイトル（最大2行、収まらなければ末尾を省略） */
+    ctx.fillStyle = "#2e2118";
+    ctx.font = '800 54px "Shippori Mincho B1", serif';
+    var lines = [], cur = "";
+    var titleStr = s(r.title);
+    for(var i = 0; i < titleStr.length; i++){
+      var t = cur + titleStr[i];
+      if(ctx.measureText(t).width > maxW && cur){
+        lines.push(cur); cur = titleStr[i];
+        if(lines.length === 2) break;
+      }else cur = t;
+    }
+    if(lines.length < 2 && cur) lines.push(cur);
+    if(lines.length === 2 && i < titleStr.length){
+      var last = lines[1];
+      while(last && ctx.measureText(last + "…").width > maxW) last = last.slice(0, -1);
+      lines[1] = last + "…";
+    }
+    var y = 196;
+    lines.forEach(function(ln){ ctx.fillText(ln, X, y); y += 68; });
+    /* 項目行：設定済みのものだけを並べる */
+    var rows = [];
+    rows.push(["種別", CATS[r.category]]);
+    if(r.status === "want"){
+      rows.push(["状態", "遊びたい"]);
+      if(r.plannedDate) rows.push(["予定日", fmtDate(r.plannedDate)]);
+    }else{
+      if(r.playedDate) rows.push(["プレイ日", fmtDate(r.playedDate)]);
+      if(r.role) rows.push(["立場", r.role]);
+      if(r.characterName) rows.push(["演じたキャラ", r.characterName]);
+    }
+    if(r.author) rows.push(["作者・制作サークル", r.author]);
+    if(r.series) rows.push(["シリーズ名", r.series]);
+    if(r.genre) rows.push(["ジャンル", r.genre]);
+    y += 6;
+    ctx.font = '700 27px "Zen Kaku Gothic New", sans-serif';
+    rows.slice(0, 5).forEach(function(row){
+      ctx.fillStyle = "#7c6748";
+      ctx.fillText(row[0], X, y);
+      ctx.fillStyle = "#2e2118";
+      var val = row[1];
+      while(val && ctx.measureText(val).width > maxW - 260) val = val.slice(0, -1);
+      if(val !== row[1]) val += "…";
+      ctx.fillText(val, X + 260, y);
+      y += 46;
+    });
+    /* 総合評価（星） */
+    if(r.status !== "want" && r.rating > 0){
+      var starStr = "";
+      for(var si = 1; si <= 5; si++) starStr += (si <= r.rating) ? "★" : "☆";
+      ctx.font = '700 40px "Zen Kaku Gothic New", sans-serif';
+      ctx.fillStyle = "#8a6520";
+      ctx.fillText(starStr, X, 556);
+      ctx.font = '700 27px "Zen Kaku Gothic New", sans-serif';
+      ctx.fillStyle = "#2e2118";
+      ctx.fillText(r.rating + " / 5", X + 250, 556);
+    }
+    /* 封印の印（右下） */
+    ctx.beginPath();
+    ctx.arc(W - 130, H - 118, 46, 0, Math.PI * 2);
+    ctx.fillStyle = "#8c2434"; ctx.fill();
+    ctx.strokeStyle = "#f4ecdb"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(W - 130, H - 118, 38, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = '800 34px "Shippori Mincho B1", serif';
+    ctx.textAlign = "center";
+    ctx.fillText("記", W - 130, H - 106);
+    ctx.textAlign = "left";
+    /* 左下の署名（星評価がある場合はその右に、無い場合は単独で置く） */
+    ctx.fillStyle = "#7c6748";
+    ctx.font = '500 22px "Zen Kaku Gothic New", sans-serif';
+    if(r.status !== "want" && r.rating > 0){
+      ctx.fillText("マダミス記録", X + 340, 556);
+    }else{
+      ctx.fillText("マダミス記録", X, 556);
+    }
+    var url = cv.toDataURL("image/png");
+    area.innerHTML = '<p class="search-note">シェアカードを作りました。画像を長押しするか、下のボタンから保存できます。ネタバレになる内容（感想・到達エンディングなど）は含まれていません。</p>'
+      + '<img class="shareimg" id="shareImg" src="' + url + '" alt="シェアカード画像" />'
+      + '<div class="row" style="margin-top:8px"><a class="btn small" id="shareDownload" href="' + url + '" download="madamis-share-card.png">画像を保存する</a></div>';
+    toast("シェアカードを作りました");
+  }catch(e){
+    area.innerHTML = '<p class="search-note">シェアカードを作れませんでした。時間をおいてお試しください。</p>';
+  }
 }
 document.getElementById("detailBackBtn").addEventListener("click", backToList);
 document.getElementById("detailEditBtn").addEventListener("click", function(){
@@ -2088,6 +2469,29 @@ function applyFormStatus(){
   var want = formState.status === "want";
   Array.prototype.forEach.call(document.querySelectorAll("#recordForm .played-only"), function(el){
     el.classList.toggle("hidden", want);
+  });
+  /* 予定日は「遊びたい」のときだけ出す（バッチC） */
+  Array.prototype.forEach.call(document.querySelectorAll("#recordForm .want-only"), function(el){
+    el.classList.toggle("hidden", !want);
+  });
+}
+/* 軸別評価の入力欄（バッチB）：4軸それぞれ星5つ＋クリア。総合の星入力と同じ操作感にする */
+function renderAxisInputs(){
+  var box = document.getElementById("fRatings");
+  if(!box) return;
+  box.innerHTML = AXES.map(function(ax){
+    var html = '<div class="axisrow"><span class="axislabel">' + ax.label + '</span><span class="starinput">';
+    for(var i = 1; i <= 5; i++){
+      html += '<button type="button" data-axis="' + ax.key + '" data-star="' + i + '" class="' + (i <= formState.ratings[ax.key] ? "on" : "") + '" aria-label="' + ax.label + " " + i + 'つ星">★</button>';
+    }
+    html += '<button type="button" class="clear" data-axis="' + ax.key + '" data-star="0">クリア</button>';
+    return html + '</span></div>';
+  }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll("button"), function(b){
+    b.addEventListener("click", function(){
+      formState.ratings[b.getAttribute("data-axis")] = parseInt(b.getAttribute("data-star"), 10);
+      renderAxisInputs();
+    });
   });
 }
 function renderStarInput(){
@@ -2163,8 +2567,8 @@ document.getElementById("formFindBtn").addEventListener("click", function(){
 function openForm(r){
   editingId = r ? r.id : null;
   formState = r
-    ? { status:r.status, category:r.category, role:r.role, rating:r.rating, place:r.playedPlace, outcome:r.outcome }
-    : { status:(view==="want" ? "want" : "played"), category:"madamis", role:"", rating:0, place:"", outcome:"" };
+    ? { status:r.status, category:r.category, role:r.role, rating:r.rating, ratings:normalizeRatings(r.ratings), place:r.playedPlace, outcome:r.outcome }
+    : { status:(view==="want" ? "want" : "played"), category:"madamis", role:"", rating:0, ratings:emptyRatings(), place:"", outcome:"" };
   document.getElementById("formTitle").textContent = r ? "記録を編集" : (formState.status==="want" ? "遊びたい作品を追加" : "記録を追加");
   setSeg(document.getElementById("fStatusSeg"), formState.status);
   setSeg(document.getElementById("fCatSeg"), formState.category);
@@ -2173,10 +2577,12 @@ function openForm(r){
   setSeg(document.getElementById("fOutcomeSeg"), formState.outcome);
   applyFormStatus();
   renderStarInput();
+  renderAxisInputs();
   document.getElementById("fTitle").value = r ? r.title : "";
   document.getElementById("fAuthor").value = r ? r.author : "";
   document.getElementById("fSeries").value = r ? r.series : "";
   document.getElementById("fDate").value = r ? r.playedDate : "";
+  document.getElementById("fPlanned").value = r ? r.plannedDate : "";
   document.getElementById("fChar").value = r ? r.characterName : "";
   document.getElementById("fHostExcluded").checked = r ? !!r.hostExcluded : false;
   document.getElementById("fGenre").value = r ? r.genre : "";
@@ -2209,12 +2615,16 @@ document.getElementById("recordForm").addEventListener("submit", function(ev){
   var data = {
     title: title,
     playedDate: document.getElementById("fDate").value || "",
+    /* 予定日は「遊びたい」のときだけ保持する。プレイ済みでは使わない */
+    plannedDate: formState.status==="want" ? (document.getElementById("fPlanned").value || "") : "",
     category: formState.category,
     author: document.getElementById("fAuthor").value.trim(),
     series: document.getElementById("fSeries").value.trim(),
     status: formState.status,
     role: formState.role,
     rating: formState.status==="want" ? 0 : formState.rating,
+    /* 軸別評価は「遊びたい」では持たない（段階的開示の既存ルールに合わせる） */
+    ratings: formState.status==="want" ? emptyRatings() : normalizeRatings(formState.ratings),
     outcome: formState.status==="want" ? "" : formState.outcome,
     endingName: document.getElementById("fEnding").value.trim(),
     hostExcluded: document.getElementById("fHostExcluded").checked,
@@ -2312,9 +2722,9 @@ document.getElementById("exportBtn").addEventListener("click", function(){
     exportedAt: new Date().toISOString(),
     records: visibleRecords().map(function(r){
       return {
-        id:r.id, title:r.title, playedDate:r.playedDate, category:r.category,
+        id:r.id, title:r.title, playedDate:r.playedDate, plannedDate:r.plannedDate, category:r.category,
         author:r.author, series:r.series, characterName:r.characterName,
-        role:r.role, rating:r.rating, outcome:r.outcome, endingName:r.endingName, hostExcluded:!!r.hostExcluded,
+        role:r.role, rating:r.rating, ratings:r.ratings, outcome:r.outcome, endingName:r.endingName, hostExcluded:!!r.hostExcluded,
         impressions:r.impressions, spoilerImpressions:r.spoilerImpressions,
         members:r.members, genre:r.genre, playerCount:r.playerCount, playTime:r.playTime,
         playedPlace:r.playedPlace,
