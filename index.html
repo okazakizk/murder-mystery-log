@@ -3201,7 +3201,7 @@ document.getElementById("shareImgGenBtn").addEventListener("click", function(){
   try{
     var opts = readOpts("shareImgOpts");
     var pages = [];
-    for(var i = 0; i < list.length; i += 12) pages.push(list.slice(i, i + 12));
+    for(var i = 0; i < list.length; i += 15) pages.push(list.slice(i, i + 15));
     var html = '<p class="search-note" style="margin-top:12px">画像を作りました。長押しで保存するか、各画像の下のボタンから保存できます。</p><div class="shareimg-list">';
     pages.forEach(function(page, pi){
       var url = drawShareListImage(page, opts, list.length, pi + 1, pages.length);
@@ -3255,7 +3255,7 @@ function drawShareListImage(page, opts, total, pageNo, pageCount){
   /* 行 */
   var y = headerH + 64;
   page.forEach(function(r, idx){
-    var num = (pageNo - 1) * 12 + idx + 1;
+    var num = (pageNo - 1) * 15 + idx + 1;
     /* 番号 */
     ctx.fillStyle = SEAL;
     ctx.font = '800 30px "Zen Kaku Gothic New", sans-serif';
