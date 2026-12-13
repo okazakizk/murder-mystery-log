@@ -626,6 +626,22 @@
   .sharearea{ margin-top:16px; }
   .shareimg{ max-width:100%; height:auto; border:1px solid var(--line-strong); border-radius:var(--r-md); display:block; }
   .hidden{ display:none !important; }
+
+  /* ---------- 共有出力（まとめ画像・テキスト出力） ---------- */
+  .sharebar{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
+  .sharebar .btn{ flex:1 1 150px; }
+  .sharebar .sharehint{ flex:1 1 100%; font-size:var(--fs-sm); color:var(--ink-2); margin:0; line-height:1.6; }
+  .optgrid{ display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; margin:4px 0 8px; }
+  @media (max-width:380px){ .optgrid{ grid-template-columns:1fr; } }
+  .optgrid label.checkline, .field label.checkline{ min-height:var(--h-std); align-items:center; gap:8px; cursor:pointer; }
+  .optgrid input[type="checkbox"]{ width:20px; height:20px; flex:none; accent-color:var(--enji); }
+  .shareimg-list{ display:flex; flex-direction:column; gap:16px; margin-top:12px; }
+  .shareimg-item img{ width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:var(--r-md); }
+  .shareimg-item .row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+  .shareimg-item .pagenote{ font-size:var(--fs-sm); color:var(--ink-2); }
+  #textOutArea{ width:100%; min-height:180px; font-size:16px; line-height:1.7; padding:10px 12px;
+    border:1px solid var(--line-strong); border-radius:var(--r-md); background:var(--input); color:var(--ink);
+    font-family:inherit; resize:vertical; }
 </style>
 </head>
 <body>
@@ -692,6 +708,11 @@
       <button class="btn small" id="selAllBtn">表示中をすべて選択</button>
       <button class="btn small ghost" id="selClearBtn">選択を解除</button>
       <button class="btn small primary" id="selEditBtn">変更する</button>
+    </div>
+    <div class="sharebar">
+      <button class="btn" id="shareImgBtn">共有画像を作る</button>
+      <button class="btn" id="textOutBtn">テキスト出力</button>
+      <p class="sharehint">一覧のチェックで選んだ記録を、画像やテキストで出力できます。</p>
     </div>
     <div class="chips" id="catChips" role="group" aria-label="種別で絞り込み">
       <button class="chipbtn" data-cat="all" aria-pressed="true">すべて</button>
@@ -1105,6 +1126,78 @@
       <button class="btn ghost" data-close="bulk">やめる</button>
       <span class="spacer"></span>
       <button class="btn primary" id="bulkApplyBtn">変更する</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- 共有画像シート -->
+<div class="overlay" id="shareImgOverlay" role="dialog" aria-modal="true" aria-labelledby="shareImgTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="shareImgTitle">共有画像を作る</h2>
+      <button class="xbtn" data-close="shareimg" aria-label="閉じる">✕</button>
+    </div>
+    <p id="shareImgTarget" style="font-size:var(--fs-md);line-height:1.7;color:var(--ink-2);margin:4px 0 12px"></p>
+    <div class="field">
+      <label>画像に載せる項目（タイトルは必須）</label>
+      <div class="optgrid" id="shareImgOpts">
+        <label class="checkline"><input type="checkbox" data-opt="date" checked /><span>プレイ日</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="rating" checked /><span>評価</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="role" /><span>立場</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="character" /><span>演じたキャラ</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="category" /><span>種別</span></label>
+      </div>
+      <p class="hint">感想・ネタバレ感想・同卓メンバーは画像に載りません。1枚に12件まで入り、超えた分は複数枚に分かれます。</p>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn ghost" data-close="shareimg">やめる</button>
+      <span class="spacer"></span>
+      <button class="btn primary" id="shareImgGenBtn">画像を作る</button>
+    </div>
+    <div id="shareImgResult" aria-live="polite"></div>
+  </div>
+</div>
+
+<!-- テキスト出力シート -->
+<div class="overlay" id="textOutOverlay" role="dialog" aria-modal="true" aria-labelledby="textOutTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="textOutTitle">テキスト出力</h2>
+      <button class="xbtn" data-close="textout" aria-label="閉じる">✕</button>
+    </div>
+    <p id="textOutTarget" style="font-size:var(--fs-md);line-height:1.7;color:var(--ink-2);margin:4px 0 12px"></p>
+    <div class="field">
+      <label>形式</label>
+      <div class="seg" id="textOutFormatSeg">
+        <button type="button" data-val="detail" aria-pressed="true">項目を並べる</button>
+        <button type="button" data-val="titles" aria-pressed="false">タイトルのみ</button>
+      </div>
+    </div>
+    <div class="field" id="textOutOptsField">
+      <label>出力する項目</label>
+      <div class="optgrid" id="textOutOpts">
+        <label class="checkline"><input type="checkbox" data-opt="title" checked /><span>タイトル</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="date" checked /><span>プレイ日</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="category" /><span>種別</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="role" /><span>立場</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="character" /><span>演じたキャラ</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="rating" checked /><span>評価</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="impressions" /><span>感想</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="spoiler" /><span>ネタバレ感想</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="members" /><span>同卓メンバー</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="links" /><span>リンク</span></label>
+      </div>
+      <p class="hint">ネタバレ感想は、チェックを入れたときだけ含まれます。</p>
+    </div>
+    <div class="field">
+      <label for="textOutArea">出力テキスト</label>
+      <textarea id="textOutArea" readonly></textarea>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn ghost" data-close="textout">閉じる</button>
+      <span class="spacer"></span>
+      <button class="btn primary" id="textOutCopyBtn">コピーする</button>
     </div>
   </div>
 </div>
@@ -2682,7 +2775,7 @@ document.getElementById("emptyImportBtn").addEventListener("click", function(){
 Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function(b){
   b.addEventListener("click", function(){
     var which = b.getAttribute("data-close");
-    var map = { form:"formOverlay", import:"importOverlay", bulk:"bulkOverlay" };
+    var map = { form:"formOverlay", import:"importOverlay", bulk:"bulkOverlay", shareimg:"shareImgOverlay", textout:"textOutOverlay" };
     closeOverlay(map[which] || "confirmOverlay");
   });
 });
@@ -3056,6 +3149,233 @@ function maybeAutoLinkSearch(list){
   if(!targets.length) return;
   if(startBulkLinkSearch(targets, "追加した記録")) toast("追加した記録のリンクを探しています");
 }
+
+/* ---------- 共有出力（まとめ画像・テキスト出力） ----------
+   対象は一覧でチェックした記録（selectedMap）。並びは現在の一覧表示順。
+   画像には感想・ネタバレ感想・同卓メンバーを一切載せない。
+   テキストのネタバレ感想は明示的に選んだときだけ含める。 */
+function selectedRecordsInListOrder(){
+  var out = [], seen = {};
+  currentList().forEach(function(r){
+    if(selectedMap[r.id] && !seen[r.id]){ out.push(r); seen[r.id] = true; }
+  });
+  /* 絞り込みで表示外になっている選択分も、記録の並び順で後ろに付ける */
+  liveRecords().forEach(function(r){
+    if(selectedMap[r.id] && !seen[r.id]){ out.push(r); seen[r.id] = true; }
+  });
+  return out;
+}
+function requireSelection(){
+  var list = selectedRecordsInListOrder();
+  if(!list.length){
+    toast("先に一覧のチェックで記録を選んでください");
+    return null;
+  }
+  return list;
+}
+function readOpts(containerId){
+  var opts = {};
+  Array.prototype.forEach.call(document.querySelectorAll("#" + containerId + " input[data-opt]"), function(inp){
+    opts[inp.getAttribute("data-opt")] = inp.checked;
+  });
+  return opts;
+}
+function starText(rating){
+  var out = "";
+  for(var i = 1; i <= 5; i++) out += (i <= rating) ? "★" : "☆";
+  return out;
+}
+
+/* ----- 機能1: まとめ画像 ----- */
+document.getElementById("shareImgBtn").addEventListener("click", function(){
+  var list = requireSelection(); if(!list) return;
+  document.getElementById("shareImgTarget").textContent =
+    "選択中の " + list.length + " 件を画像にします（1枚12件まで、" + Math.ceil(list.length / 12) + "枚）。";
+  document.getElementById("shareImgResult").innerHTML = "";
+  openOverlay("shareImgOverlay");
+});
+document.getElementById("shareImgGenBtn").addEventListener("click", function(){
+  var list = selectedRecordsInListOrder();
+  var area = document.getElementById("shareImgResult");
+  if(!list.length){ toast("先に一覧のチェックで記録を選んでください"); return; }
+  try{
+    var opts = readOpts("shareImgOpts");
+    var pages = [];
+    for(var i = 0; i < list.length; i += 12) pages.push(list.slice(i, i + 12));
+    var html = '<p class="search-note" style="margin-top:12px">画像を作りました。長押しで保存するか、各画像の下のボタンから保存できます。</p><div class="shareimg-list">';
+    pages.forEach(function(page, pi){
+      var url = drawShareListImage(page, opts, list.length, pi + 1, pages.length);
+      html += '<div class="shareimg-item">'
+        + '<img src="' + url + '" alt="共有画像 ' + (pi + 1) + '枚目" />'
+        + '<div class="row"><a class="btn small" href="' + url + '" download="madamis-list-' + (pi + 1) + '.png">この画像を保存する</a>'
+        + '<span class="pagenote">' + (pi + 1) + ' / ' + pages.length + ' 枚目</span></div></div>';
+    });
+    html += '</div>';
+    area.innerHTML = html;
+    toast("共有画像を作りました（" + pages.length + "枚）");
+  }catch(e){
+    area.innerHTML = '<p class="search-note" style="margin-top:12px">画像を作れませんでした。時間をおいてお試しください。</p>';
+  }
+});
+function drawShareListImage(page, opts, total, pageNo, pageCount){
+  var W = 1200;
+  var headerH = 210, footerH = 110;
+  var subCount = (opts.date || opts.role || opts.character || opts.category) ? 1 : 0;
+  var rowH = subCount ? 118 : 92;
+  var H = headerH + page.length * rowH + footerH;
+  var cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  var ctx = cv.getContext("2d");
+  if(!ctx) throw new Error("canvas unavailable");
+  var WINE = "#5B2333", CREAM = "#F5EFE2", SEAL = "#B03A2E", INK = "#2E2118", SUB = "#6F5C46";
+  /* 地: 生成り、外周に葡萄酒色の枠 */
+  ctx.fillStyle = CREAM; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = WINE; ctx.lineWidth = 10; ctx.strokeRect(5, 5, W - 10, H - 10);
+  ctx.strokeStyle = "#A3894F"; ctx.lineWidth = 2; ctx.strokeRect(24, 24, W - 48, H - 48);
+  var X = 72, maxW = W - 144;
+  /* ヘッダー: 葡萄酒色の帯 */
+  ctx.fillStyle = WINE; ctx.fillRect(24, 24, W - 48, 150);
+  ctx.fillStyle = CREAM;
+  ctx.font = '800 52px "Shippori Mincho B1", serif';
+  ctx.fillText("マダミス記録", X, 102);
+  ctx.font = '700 30px "Zen Kaku Gothic New", sans-serif';
+  var headSub = "プレイ済み一覧　全" + total + "件";
+  if(pageCount > 1) headSub += "（" + pageNo + " / " + pageCount + "枚目）";
+  ctx.fillText(headSub, X, 150);
+  /* 封蝋の印（ヘッダー右） */
+  ctx.beginPath(); ctx.arc(W - 120, 99, 44, 0, Math.PI * 2);
+  ctx.fillStyle = SEAL; ctx.fill();
+  ctx.strokeStyle = CREAM; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(W - 120, 99, 36, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = '800 34px "Shippori Mincho B1", serif';
+  ctx.textAlign = "center";
+  ctx.fillText("M", W - 120, 111);
+  ctx.textAlign = "left";
+  /* 行 */
+  var y = headerH + 52;
+  page.forEach(function(r, idx){
+    var num = (pageNo - 1) * 12 + idx + 1;
+    /* 番号 */
+    ctx.fillStyle = SEAL;
+    ctx.font = '800 30px "Zen Kaku Gothic New", sans-serif';
+    ctx.fillText(String(num) + ".", X, y);
+    /* 評価（右寄せ） */
+    var titleMax = maxW - 70;
+    if(opts.rating && r.rating > 0){
+      ctx.font = '700 32px "Zen Kaku Gothic New", sans-serif';
+      var st = starText(r.rating);
+      var sw = ctx.measureText(st).width;
+      ctx.fillStyle = "#8A6520";
+      ctx.fillText(st, X + maxW - sw, y);
+      titleMax -= sw + 24;
+    }
+    /* タイトル（1行、収まらなければ省略） */
+    ctx.fillStyle = INK;
+    ctx.font = '700 38px "Zen Kaku Gothic New", sans-serif';
+    var title = s(r.title);
+    while(title && ctx.measureText(title).width > titleMax) title = title.slice(0, -1);
+    if(title !== s(r.title)) title += "…";
+    ctx.fillText(title, X + 70, y);
+    /* 補足行 */
+    if(subCount){
+      var parts = [];
+      if(opts.date && r.playedDate) parts.push(fmtDate(r.playedDate));
+      if(opts.category) parts.push(CATS[r.category]);
+      if(opts.role && r.role) parts.push(r.role);
+      if(opts.character && r.characterName) parts.push("演じたキャラ：" + r.characterName);
+      if(parts.length){
+        ctx.fillStyle = SUB;
+        ctx.font = '500 27px "Zen Kaku Gothic New", sans-serif';
+        var sub = parts.join("　");
+        while(sub && ctx.measureText(sub).width > maxW - 70) sub = sub.slice(0, -1);
+        ctx.fillText(sub, X + 70, y + 44);
+      }
+    }
+    /* 区切り線 */
+    if(idx < page.length - 1){
+      ctx.strokeStyle = "#D9C9A5"; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(X, y + rowH - 34); ctx.lineTo(X + maxW, y + rowH - 34);
+      ctx.stroke();
+    }
+    y += rowH;
+  });
+  /* フッター */
+  ctx.fillStyle = SUB;
+  ctx.font = '500 26px "Zen Kaku Gothic New", sans-serif';
+  ctx.textAlign = "center";
+  ctx.fillText("https://murder-mystery-log.pages.dev/", W / 2, H - 48);
+  ctx.textAlign = "left";
+  return cv.toDataURL("image/png");
+}
+
+/* ----- 機能2: テキスト出力 ----- */
+var textOutFormat = "detail";
+document.getElementById("textOutBtn").addEventListener("click", function(){
+  var list = requireSelection(); if(!list) return;
+  document.getElementById("textOutTarget").textContent =
+    "選択中の " + list.length + " 件をテキストにします。";
+  refreshTextOut();
+  openOverlay("textOutOverlay");
+});
+Array.prototype.forEach.call(document.querySelectorAll("#textOutFormatSeg button"), function(b){
+  b.addEventListener("click", function(){
+    textOutFormat = b.getAttribute("data-val");
+    setSeg(document.getElementById("textOutFormatSeg"), textOutFormat);
+    document.getElementById("textOutOptsField").classList.toggle("hidden", textOutFormat === "titles");
+    refreshTextOut();
+  });
+});
+Array.prototype.forEach.call(document.querySelectorAll("#textOutOpts input[data-opt]"), function(inp){
+  inp.addEventListener("change", refreshTextOut);
+});
+function buildTextOut(list){
+  if(textOutFormat === "titles"){
+    return list.map(function(r){ return s(r.title); }).join("\n");
+  }
+  var opts = readOpts("textOutOpts");
+  var blocks = list.map(function(r){
+    var lines = [];
+    if(opts.title) lines.push("タイトル：" + s(r.title));
+    if(opts.date && r.playedDate) lines.push("プレイ日：" + fmtDate(r.playedDate));
+    if(opts.category) lines.push("種別：" + CATS[r.category]);
+    if(opts.role && r.role) lines.push("立場：" + r.role);
+    if(opts.character && r.characterName) lines.push("演じたキャラ：" + r.characterName);
+    if(opts.rating && r.rating > 0) lines.push("評価：" + starText(r.rating) + "（" + r.rating + "/5）");
+    if(opts.impressions && r.impressions) lines.push("感想：" + r.impressions);
+    if(opts.spoiler && r.spoilerImpressions) lines.push("ネタバレ感想：" + r.spoilerImpressions);
+    if(opts.members && r.members) lines.push("同卓メンバー：" + r.members);
+    if(opts.links && r.links && r.links.length){
+      r.links.forEach(function(l){ lines.push("リンク：" + l.url); });
+    }
+    return lines.join("\n");
+  });
+  return blocks.filter(function(b){ return b; }).join("\n\n");
+}
+function refreshTextOut(){
+  var list = selectedRecordsInListOrder();
+  document.getElementById("textOutArea").value = buildTextOut(list);
+}
+document.getElementById("textOutCopyBtn").addEventListener("click", function(){
+  var area = document.getElementById("textOutArea");
+  var text = area.value;
+  function manual(){
+    area.focus(); area.select();
+    toast("自動でコピーできませんでした。選択された文字を長押し（またはCtrl+C）でコピーしてください");
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){
+      toast("コピーしました");
+    }, manual);
+  }else{
+    try{
+      area.focus(); area.select();
+      if(document.execCommand("copy")) toast("コピーしました"); else manual();
+    }catch(e){ manual(); }
+  }
+});
+
 
 /* ---------- 起動 ---------- */
 load();
