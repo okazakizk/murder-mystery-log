@@ -3221,7 +3221,7 @@ function drawShareListImage(page, opts, total, pageNo, pageCount){
   var W = 1200;
   var headerH = 210, footerH = 110;
   var subCount = (opts.date || opts.role || opts.character || opts.category) ? 1 : 0;
-  var rowH = subCount ? 118 : 92;
+  var rowH = subCount ? 134 : 106;
   var H = headerH + page.length * rowH + footerH;
   var cv = document.createElement("canvas");
   cv.width = W; cv.height = H;
@@ -3253,7 +3253,7 @@ function drawShareListImage(page, opts, total, pageNo, pageCount){
   ctx.fillText("M", W - 120, 111);
   ctx.textAlign = "left";
   /* 行 */
-  var y = headerH + 52;
+  var y = headerH + 64;
   page.forEach(function(r, idx){
     var num = (pageNo - 1) * 12 + idx + 1;
     /* 番号 */
@@ -3289,14 +3289,14 @@ function drawShareListImage(page, opts, total, pageNo, pageCount){
         ctx.font = '500 27px "Zen Kaku Gothic New", sans-serif';
         var sub = parts.join("　");
         while(sub && ctx.measureText(sub).width > maxW - 70) sub = sub.slice(0, -1);
-        ctx.fillText(sub, X + 70, y + 44);
+        ctx.fillText(sub, X + 70, y + 48);
       }
     }
     /* 区切り線 */
     if(idx < page.length - 1){
       ctx.strokeStyle = "#D9C9A5"; ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(X, y + rowH - 34); ctx.lineTo(X + maxW, y + rowH - 34);
+      ctx.moveTo(X, y + rowH - 42); ctx.lineTo(X + maxW, y + rowH - 42);
       ctx.stroke();
     }
     y += rowH;
