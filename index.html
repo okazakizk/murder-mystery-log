@@ -1265,8 +1265,8 @@ function saveSettingsToStore(){
 }
 /* リンク検索の接続先。配布時に実際のアドレスと合言葉を入れる。
    端末内に保存された設定があれば、そちらを優先する（開発・検証用） */
-var LINK_SEARCH_ENDPOINT = "https://link-search.example.com/search";
-var LINK_SEARCH_TOKEN = "REPLACE_WITH_ACCESS_TOKEN";
+var LINK_SEARCH_ENDPOINT = "https://madamis-link-search.okazakizk.workers.dev/search";
+var LINK_SEARCH_TOKEN = "murder-mystery-log-ekurea-zaki-3720";
 function linkSearchConfig(){
   if(settings.workerUrl.trim() && settings.token.trim())
     return { url: settings.workerUrl.trim(), token: settings.token.trim() };
