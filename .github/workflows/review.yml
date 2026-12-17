@@ -31,7 +31,6 @@ jobs:
           wc -c /tmp/review.diff
 
       - name: Run double-check review
-        continue-on-error: true
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: node .double-check/review.js --diff /tmp/review.diff --rules .double-check/review-rules.md
