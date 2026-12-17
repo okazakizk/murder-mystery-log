@@ -1,0 +1,47 @@
+name: double-check-review
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '.github/workflows/**'
+      - '.double-check/**'
+
+permissions:
+  contents: read
+
+concurrency: double-check-review
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Get diff
+        run: |
+          git diff HEAD~1 HEAD -- . ':(exclude).github/workflows/**' ':(exclude).double-check/**' > /tmp/review.diff || git diff HEAD -- . ':(exclude).github/workflows/**' ':(exclude).double-check/**' > /tmp/review.diff
+          wc -c /tmp/review.diff
+
+      - name: Run double-check review
+        continue-on-error: true
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: node .double-check/review.js --diff /tmp/review.diff --rules .double-check/review-rules.md
+
+      - name: Write job summary
+        if: always()
+        run: |
+          latest=$(ls -t .double-check/reviews/review-*.md 2>/dev/null | head -1)
+          if [ -n "$latest" ]; then
+            cat "$latest" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "レビュー結果ファイルがありません（差分が空、または実行失敗）。" >> "$GITHUB_STEP_SUMMARY"
+          fi
