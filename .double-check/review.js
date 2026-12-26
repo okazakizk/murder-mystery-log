@@ -26,7 +26,7 @@
 // 環境変数:
 //   GROQ_API_KEY       Groq APIキー（.env ファイルからも読む）
 //   GROQ_REVIEW_MODELS Groq分散先モデル（カンマ区切り、先頭が主モデル。
-//                      既定: openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.6-27b）
+//                      既定: openai/gpt-oss-120b,openai/gpt-oss-20b）
 //   OLLAMA_URL         Ollama のURL（既定 http://127.0.0.1:11434）
 
 'use strict';
@@ -49,7 +49,10 @@ const GROQ_PACING_TOKEN_BUDGET = GROQ_TPM_LIMIT - 500;
 // 10RPM / 100RPD / 8K TPM / 200K TPD、キャッシュ入力も日次上限に数える）。
 // 全分割を120bへ送ると大きい差分1回で日次上限に当たるため（-65 #22、
 // 26分割で429待機が数十分〜数時間）、分割を複数モデルへ振り分ける。
-// 副モデルはコンソールでIDと無料枠を確認できたものだけを既定に入れる。
+// 既定に入れるのはAPIで実際に呼べることを確認できたモデルだけにする。
+// コンソールの上限一覧に載っていてもAPIで404になるモデルがある
+// （qwen/qwen3.6-27b、2026-12-26 #23で全体停止。台帳F-20261226-01）。
+// 既定の2モデルは実CIで動作確認済み（120b: マダミス#2、20b: image-gen#23）。
 const GROQ_DAILY_TOKEN_LIMIT = 200000;
 // 主モデル（120b）の1レビューあたり想定消費の上限。日次上限の半分に
 // 抑え、同日の別レビューやチャットボット等の共用消費と、推定誤差
@@ -58,8 +61,21 @@ const GROQ_PRIMARY_DAILY_BUDGET = Math.floor(GROQ_DAILY_TOKEN_LIMIT / 2);
 const DEFAULT_GROQ_REVIEW_MODELS = [
   'openai/gpt-oss-120b',
   'openai/gpt-oss-20b',
-  'qwen/qwen3.6-27b',
 ];
+
+// そのモデル自体が使えないエラーか（404 model_not_found 等）。
+// 認証エラー（401）や通常の400はモデルを変えても直らないため含めない。
+// 判定できたら別モデルへ切り替え、その実行中は再試行しない。
+function isModelUnavailableError(e) {
+  if (!e || typeof e !== 'object') return false;
+  if (e.status === 404) return true;
+  const code = String(e.code || '');
+  if (code === 'model_not_found' || code === 'model_not_available') return true;
+  const message = String(e.message || '');
+  return /model_not_found|model_not_available/.test(message)
+    || /model[^\n]{0,80}(does not exist|not found|do not have access|not available)/i.test(message)
+    || /do not have access to (it|the model)/i.test(message);
+}
 
 // GROQ_REVIEW_MODELS（カンマ区切り、先頭が主モデル）を解釈する。
 // 空・重複・空白は落とし、使えるものが無ければ空配列を返す。
@@ -945,7 +961,18 @@ async function reviewChunks({ chunks, system, makeUserPrompt, call, sleepFn = sl
   const retryLimit = normalizeRateLimitRetries(maxRateLimitRetries);
   const modelList = [...new Set((models || []).filter(Boolean))];
   const sentByModel = new Map(); // モデル名 -> [{at, tokens}]（TPMはモデル別枠）
+  const unavailableModels = new Set(); // 404等で使えないと判明したモデル（実行中は再試行しない）
+  let lastUnavailableError = null;
   const results = [];
+  const firstAvailableModel = (exclude) => modelList.find(
+    (m) => !unavailableModels.has(m) && !(exclude && exclude.has(m)));
+  const allUnavailableError = () => {
+    const detail = lastUnavailableError ? lastUnavailableError.message : '';
+    const err = new Error(`使えるモデルがありません（全モデルが404等のモデル起因エラー: ${[...unavailableModels].join(', ') || modelList.join(', ')}）。GROQ_REVIEW_MODELS のモデル名がAPIで実際に使えるか確認してください。詳細: ${detail}`);
+    err.status = (lastUnavailableError && lastUnavailableError.status) || 404;
+    err.code = 'all_models_unavailable';
+    return err;
+  };
   async function pacedCall(user, model) {
     const tokens = estimateTokens(system) + estimateTokens(user);
     const sent = sentByModel.get(model) || [];
@@ -963,14 +990,37 @@ async function reviewChunks({ chunks, system, makeUserPrompt, call, sleepFn = sl
     return call(system, user, model);
   }
   async function reviewOne(chunk, label, depth, assignedModel, model, triedModels, waitRetries) {
+    if (!model && modelList.length && !firstAvailableModel(null)) throw allUnavailableError();
+    if (model && unavailableModels.has(model)) {
+      // 割当済み分割・413細分化の後半など、使えないモデルへ振られていた分は
+      // 呼び直さずに使えるモデルへ振り直す。全滅なら理由付きで失敗する。
+      const nextModel = firstAvailableModel(null);
+      if (!nextModel) throw allUnavailableError();
+      log(`使えないモデル（${model}）への割当を別モデルへ振り直します: ${label}（${model} → ${nextModel}）`);
+      return reviewOne(chunk, label, depth, assignedModel, nextModel,
+        new Set([...triedModels, nextModel]), waitRetries);
+    }
     try {
       const text = await pacedCall(makeUserPrompt(chunk, label), model);
       if (onModelUse) onModelUse(model, label);
       return [text];
     } catch (e) {
+      if (modelList.length && isModelUnavailableError(e)) {
+        // モデル起因エラーは待っても直らない。そのモデルをこの実行では
+        // 外し、同じ分割を別モデルで即再試行して全体を止めない。
+        if (model) unavailableModels.add(model);
+        lastUnavailableError = e;
+        const nextModel = firstAvailableModel(triedModels);
+        if (nextModel) {
+          log(`モデルが使えないため別モデルへ切り替えて再試行します: ${label}（${model} → ${nextModel}、理由: ${e.message}）`);
+          return reviewOne(chunk, label, depth, assignedModel, nextModel,
+            new Set([...triedModels, nextModel]), waitRetries);
+        }
+        throw allUnavailableError();
+      }
       if (e && e.status === 429) {
         // 長い待機に入る前に、未使用の別モデル（別枠）で同じ分割を試す。
-        const nextModel = modelList.find((m) => !triedModels.has(m));
+        const nextModel = firstAvailableModel(triedModels);
         if (nextModel) {
           log(`レート上限（429）のため別モデルへ切り替えて再試行します: ${label}（${model} → ${nextModel}）`);
           return reviewOne(chunk, label, depth, assignedModel, nextModel,
@@ -986,8 +1036,11 @@ async function reviewChunks({ chunks, system, makeUserPrompt, call, sleepFn = sl
           }
           log(`レート上限（429、全モデル）のため ${Math.ceil(waitMs / 1000)} 秒待って再試行します: ${label}`);
           await sleepFn(waitMs);
-          return reviewOne(chunk, label, depth, assignedModel, assignedModel,
-            new Set([assignedModel]), waitRetries + 1);
+          const restartModel = unavailableModels.has(assignedModel)
+            ? firstAvailableModel(null) : assignedModel;
+          if (modelList.length && !restartModel) throw allUnavailableError();
+          return reviewOne(chunk, label, depth, assignedModel, restartModel,
+            new Set([restartModel]), waitRetries + 1);
         }
       }
       if (e && e.status === 413 && depth < 8) {
@@ -1004,7 +1057,10 @@ async function reviewChunks({ chunks, system, makeUserPrompt, call, sleepFn = sl
   }
   for (let i = 0; i < chunks.length; i++) {
     const assignment = assignments ? assignments[i] : null;
-    const assignedModel = (assignment && assignment.model) || assignment || modelList[0];
+    const plannedModel = (assignment && assignment.model) || assignment || modelList[0];
+    // 使えないと判明済みのモデルへ割当済みの分割は、使えるモデルへ振り直す
+    const assignedModel = (plannedModel && unavailableModels.has(plannedModel))
+      ? firstAvailableModel(null) : plannedModel;
     const kind = assignment && assignment.kind;
     const cacheKey = (cache && cache.enabled && cacheKeyForChunk)
       ? cacheKeyForChunk(chunks[i], assignedModel) : null;
@@ -1018,6 +1074,7 @@ async function reviewChunks({ chunks, system, makeUserPrompt, call, sleepFn = sl
     }
     log(`レビュー中... (${i + 1}/${chunks.length})${assignedModel ? ` モデル: ${assignedModel}` : ''}${kind ? `（${kind === 'core' ? '本体コード' : 'テスト・ドキュメント'}）` : ''}`);
     try {
+      if (plannedModel && !assignedModel) throw allUnavailableError();
       const chunkResults = await reviewOne(chunks[i], `${i + 1}/${chunks.length}`, 0,
         assignedModel, assignedModel, new Set([assignedModel]), 0);
       results.push(...chunkResults);
@@ -1069,6 +1126,11 @@ async function callGroq(model, system, user) {
           : `Groq APIエラー（${res.status}）。モデル名とキーを確認してください。詳細: ${body.slice(0, 300)}`,
     );
     err.status = res.status;
+    err.model = model;
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed && parsed.error && parsed.error.code) err.code = String(parsed.error.code);
+    } catch (_) { /* JSONでない本文はcodeなしで扱う（statusと本文で判定） */ }
     const retryAfter = res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : null;
     if (retryAfter) {
       const seconds = Number(retryAfter);
@@ -1188,7 +1250,7 @@ async function main() {
   console.log(injectionLog);
   console.log(cacheLog);
   if (!args.local) {
-    console.log(`モデル割当: ${summarizeModelUsage(countAssignments(assignments))}（429時は別モデルへ自動で切り替えます）`);
+    console.log(`モデル割当: ${summarizeModelUsage(countAssignments(assignments))}（429・モデル使用不可時は別モデルへ自動で切り替えます）`);
   }
   if (!args.local) {
     // 分散後のモデル別想定消費で判定する（合計ではなく1モデル分が上限に当たる）
@@ -1273,4 +1335,4 @@ if (require.main === module) {
   main().catch((e) => fail(e.message));
 }
 
-module.exports = { classifyMaterial, maskSecrets, estimateTokens, compactSkillText, isPathInsideDirectory, loadSkills, loadSkillsWithReport, selectSkillNames, diffTags, relevantSkillNames, SKILL_TAGS, ALL_SKILL_NAMES, buildEvidence, formatEvidenceForChunk, evidenceStatus, loadTestSummary, cacheKeyFor, createReviewCache, isCacheEnabled, runGuardsDetailed, splitDiffByBudget, prepareGroqReview, halveChunk, reviewChunks, normalizeRateLimitRetries, ESSENTIAL_REVIEW_RULES, GROQ_TPM_LIMIT, GROQ_REQUEST_TOKEN_BUDGET, GROQ_PACING_TOKEN_BUDGET, MAX_RATE_LIMIT_WAIT_MS, parseGroqReviewModels, resolveReviewModels, chunkFilePaths, isSecondaryFile, classifyChunk, assignChunkModels, summarizeModelUsage, countAssignments, DEFAULT_GROQ_REVIEW_MODELS, GROQ_DAILY_TOKEN_LIMIT, GROQ_PRIMARY_DAILY_BUDGET };
+module.exports = { classifyMaterial, maskSecrets, estimateTokens, compactSkillText, isPathInsideDirectory, loadSkills, loadSkillsWithReport, selectSkillNames, diffTags, relevantSkillNames, SKILL_TAGS, ALL_SKILL_NAMES, buildEvidence, formatEvidenceForChunk, evidenceStatus, loadTestSummary, cacheKeyFor, createReviewCache, isCacheEnabled, runGuardsDetailed, splitDiffByBudget, prepareGroqReview, halveChunk, reviewChunks, normalizeRateLimitRetries, ESSENTIAL_REVIEW_RULES, GROQ_TPM_LIMIT, GROQ_REQUEST_TOKEN_BUDGET, GROQ_PACING_TOKEN_BUDGET, MAX_RATE_LIMIT_WAIT_MS, parseGroqReviewModels, resolveReviewModels, chunkFilePaths, isSecondaryFile, classifyChunk, assignChunkModels, summarizeModelUsage, countAssignments, isModelUnavailableError, DEFAULT_GROQ_REVIEW_MODELS, GROQ_DAILY_TOKEN_LIMIT, GROQ_PRIMARY_DAILY_BUDGET };

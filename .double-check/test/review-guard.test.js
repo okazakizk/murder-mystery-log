@@ -7,7 +7,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { classifyMaterial, maskSecrets, estimateTokens, isPathInsideDirectory, loadSkills, loadSkillsWithReport, selectSkillNames, buildEvidence, formatEvidenceForChunk, cacheKeyFor, createReviewCache, isCacheEnabled, splitDiffByBudget, prepareGroqReview, reviewChunks, normalizeRateLimitRetries, parseGroqReviewModels, resolveReviewModels, classifyChunk, assignChunkModels, summarizeModelUsage, countAssignments, DEFAULT_GROQ_REVIEW_MODELS, GROQ_PRIMARY_DAILY_BUDGET, GROQ_TPM_LIMIT, GROQ_REQUEST_TOKEN_BUDGET, GROQ_PACING_TOKEN_BUDGET } = require('../review.js');
+const { classifyMaterial, maskSecrets, estimateTokens, isPathInsideDirectory, loadSkills, loadSkillsWithReport, selectSkillNames, buildEvidence, formatEvidenceForChunk, cacheKeyFor, createReviewCache, isCacheEnabled, splitDiffByBudget, prepareGroqReview, reviewChunks, normalizeRateLimitRetries, parseGroqReviewModels, resolveReviewModels, classifyChunk, assignChunkModels, summarizeModelUsage, countAssignments, isModelUnavailableError, DEFAULT_GROQ_REVIEW_MODELS, GROQ_PRIMARY_DAILY_BUDGET, GROQ_TPM_LIMIT, GROQ_REQUEST_TOKEN_BUDGET, GROQ_PACING_TOKEN_BUDGET } = require('../review.js');
 
 let failures = 0;
 function check(name, cond) {
@@ -348,8 +348,10 @@ check('429再試行上限: 不正値は既定2回へ正規化される',
 
 
   // --- Groq内モデル分散 ---
-  check('モデル分散: 既定は120b主・20b/qwen副で、環境変数で差し替えられる',
-    JSON.stringify(resolveReviewModels({}, {})) === JSON.stringify(DEFAULT_GROQ_REVIEW_MODELS)
+  check('モデル分散: 既定は実CI確認済みの120b主・20b副のみでqwenを含まず、環境変数で差し替えられる',
+    JSON.stringify(DEFAULT_GROQ_REVIEW_MODELS) === JSON.stringify(['openai/gpt-oss-120b', 'openai/gpt-oss-20b'])
+    && !DEFAULT_GROQ_REVIEW_MODELS.some((m) => m.includes('qwen'))
+    && JSON.stringify(resolveReviewModels({}, {})) === JSON.stringify(DEFAULT_GROQ_REVIEW_MODELS)
     && JSON.stringify(resolveReviewModels({}, { GROQ_REVIEW_MODELS: ' m1 , m2,m1, ' })) === JSON.stringify(['m1', 'm2'])
     && JSON.stringify(parseGroqReviewModels('')) === '[]');
   check('モデル分散: --localと--model明示時は分散しない（成人向け経路不変）',
@@ -372,9 +374,9 @@ check('429再試行上限: 不正値は既定2回へ正規化される',
     const docChunk = diffOf('README.md', ['+説明']);
     const mixed = assignChunkModels([coreChunk, testChunk, docChunk, coreChunk],
       DEFAULT_GROQ_REVIEW_MODELS, () => 6000);
-    check('モデル分散: 本体は120b、テスト・ドキュメントは副モデルへ均等に振る',
+    check('モデル分散: 本体は120b、テスト・ドキュメントは副モデル20bへ振る（2モデル構成）',
       mixed[0].model === 'openai/gpt-oss-120b' && mixed[3].model === 'openai/gpt-oss-120b'
-      && mixed[1].model === 'openai/gpt-oss-20b' && mixed[2].model === 'qwen/qwen3.6-27b');
+      && mixed[1].model === 'openai/gpt-oss-20b' && mixed[2].model === 'openai/gpt-oss-20b');
     // 26分割×約6K=約156Kは日次上限200Kに迫るため、主の想定上限100Kを
     // 超える分（17分割目以降）は本体コードでも副モデルへ逃がす
     const big = assignChunkModels(Array.from({ length: 26 }, () => coreChunk),
@@ -382,7 +384,7 @@ check('429再試行上限: 不正値は既定2回へ正規化される',
     const counts = countAssignments(big);
     check('モデル分散: 大きい差分では主モデルの想定消費を上限内に抑えて副へ逃がす',
       counts['openai/gpt-oss-120b'] === 16
-      && counts['openai/gpt-oss-20b'] === 5 && counts['qwen/qwen3.6-27b'] === 5
+      && counts['openai/gpt-oss-20b'] === 10
       && big.filter((a) => a.model === 'openai/gpt-oss-120b')
         .reduce((sum, a) => sum + a.estimatedTokens, 0) <= GROQ_PRIMARY_DAILY_BUDGET);
     check('モデル分散: 単一モデル指定時は全分割そのモデル',
@@ -467,6 +469,64 @@ check('429再試行上限: 不正値は既定2回へ正規化される',
       JSON.stringify(calls) === JSON.stringify(['model-a', 'model-b'])
       && sleeps.length === 0 && Boolean(err) && /全モデル/.test(err.message));
   }
+
+  // 404 model_not_found（2026-12-26 #23再現）: 別モデルへ即切替して完走し、
+  // 使えないモデルは割当済み分割でも再試行しない
+  {
+    const calls = [];
+    const results = await reviewChunks({
+      chunks: ['c1', 'c2', 'c3'],
+      system: 'system', makeUserPrompt: (chunk) => chunk,
+      models: ['bad-model', 'good-model'],
+      assignments: [
+        { model: 'bad-model', kind: 'secondary' },
+        { model: 'bad-model', kind: 'secondary' },
+        { model: 'good-model', kind: 'core' },
+      ],
+      call: async (sys, user, model) => {
+        calls.push(model);
+        if (model === 'bad-model') {
+          const e = new Error('Groq APIエラー（404）。詳細: {"error":{"message":"The model bad-model does not exist or you do not have access to it.","code":"model_not_found"}}');
+          e.status = 404; e.code = 'model_not_found'; throw e;
+        }
+        return `ok-${user}`;
+      },
+      sleepFn: async () => {}, pacingBudget: 1000000000, log: () => {},
+    });
+    check('404フォールバック: 別モデルへ切替して完走し、使えないモデルを再試行しない',
+      JSON.stringify(calls) === JSON.stringify(['bad-model', 'good-model', 'good-model', 'good-model'])
+      && JSON.stringify(results) === JSON.stringify(['ok-c1', 'ok-c2', 'ok-c3']));
+  }
+  // 全モデルが使えない場合のみ、部分結果付きで理由付き失敗する
+  {
+    const calls = [];
+    let err = null;
+    try {
+      await reviewChunks({
+        chunks: ['a', 'b'],
+        system: 'system', makeUserPrompt: (chunk) => chunk,
+        models: ['model-a', 'model-b'],
+        assignments: [{ model: 'model-a', kind: 'core' }, { model: 'model-b', kind: 'core' }],
+        call: async (sys, user, model) => {
+          calls.push(model);
+          if (user === 'a') return 'ok-a';
+          const e = new Error('model_not_found'); e.status = 404; e.code = 'model_not_found'; throw e;
+        },
+        sleepFn: async () => {}, pacingBudget: 1000000000, log: () => {},
+      });
+    } catch (e) { err = e; }
+    check('404フォールバック: 全モデル不可なら部分結果と理由付きで失敗する',
+      JSON.stringify(calls) === JSON.stringify(['model-a', 'model-b', 'model-a'])
+      && Boolean(err) && /使えるモデルがありません/.test(err.message)
+      && JSON.stringify(err.partialResults) === JSON.stringify(['ok-a'])
+      && err.completedChunks === 1 && err.totalChunks === 2);
+  }
+  check('モデル使用不可判定: 404/model_not_foundだけを対象にし401・429は含めない',
+    isModelUnavailableError(Object.assign(new Error('x'), { status: 404 }))
+    && isModelUnavailableError(Object.assign(new Error('x'), { status: 400, code: 'model_not_found' }))
+    && !isModelUnavailableError(Object.assign(new Error('unauthorized'), { status: 401 }))
+    && !isModelUnavailableError(Object.assign(new Error('rate limited'), { status: 429 }))
+    && !isModelUnavailableError(new Error('boom')));
   // TPMペーシングはモデル別: 別モデルなら分間予算を共有しない
   {
     let now2 = 0;
