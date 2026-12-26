@@ -77,6 +77,21 @@ function isModelUnavailableError(e) {
     || /do not have access to (it|the model)/i.test(message);
 }
 
+// 一時的な不調か（空応答・5xx・ネットワークエラー）。モデルを変えれば
+// 通る可能性が高いため、別モデルへ切り替えて全体を止めない
+// （2026-12-26 #24: 空応答で4分割中3分割完了後に全体停止。台帳F-20261226-02）。
+// 401等の認証エラー・400の恒常的エラー・429・413は含めない
+// （それぞれ原因が別で、既存の扱いを壊さないため）。
+function isTransientApiError(e) {
+  if (!e || typeof e !== 'object') return false;
+  const code = String(e.code || '');
+  if (code === 'empty_response' || code === 'network_error') return true;
+  if (Number.isFinite(e.status) && e.status >= 500 && e.status <= 599) return true;
+  const message = String(e.message || '');
+  return /空の応答/.test(message)
+    || /接続に失敗|ネットワークを確認|fetch failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN/i.test(message);
+}
+
 // GROQ_REVIEW_MODELS（カンマ区切り、先頭が主モデル）を解釈する。
 // 空・重複・空白は落とし、使えるものが無ければ空配列を返す。
 function parseGroqReviewModels(value) {
@@ -989,7 +1004,7 @@ async function reviewChunks({ chunks, system, makeUserPrompt, call, sleepFn = sl
     sent.push({ at: nowFn(), tokens });
     return call(system, user, model);
   }
-  async function reviewOne(chunk, label, depth, assignedModel, model, triedModels, waitRetries) {
+  async function reviewOne(chunk, label, depth, assignedModel, model, triedModels, waitRetries, transientRetries = 0) {
     if (!model && modelList.length && !firstAvailableModel(null)) throw allUnavailableError();
     if (model && unavailableModels.has(model)) {
       // 割当済み分割・413細分化の後半など、使えないモデルへ振られていた分は
@@ -998,10 +1013,16 @@ async function reviewChunks({ chunks, system, makeUserPrompt, call, sleepFn = sl
       if (!nextModel) throw allUnavailableError();
       log(`使えないモデル（${model}）への割当を別モデルへ振り直します: ${label}（${model} → ${nextModel}）`);
       return reviewOne(chunk, label, depth, assignedModel, nextModel,
-        new Set([...triedModels, nextModel]), waitRetries);
+        new Set([...triedModels, nextModel]), waitRetries, transientRetries);
     }
     try {
       const text = await pacedCall(makeUserPrompt(chunk, label), model);
+      if (!text || !String(text).trim()) {
+        const err = new Error(`空の応答が返りました（モデル: ${model || '単一モデル'}）。`);
+        err.code = 'empty_response';
+        err.model = model;
+        throw err;
+      }
       if (onModelUse) onModelUse(model, label);
       return [text];
     } catch (e) {
@@ -1014,9 +1035,30 @@ async function reviewChunks({ chunks, system, makeUserPrompt, call, sleepFn = sl
         if (nextModel) {
           log(`モデルが使えないため別モデルへ切り替えて再試行します: ${label}（${model} → ${nextModel}、理由: ${e.message}）`);
           return reviewOne(chunk, label, depth, assignedModel, nextModel,
-            new Set([...triedModels, nextModel]), waitRetries);
+            new Set([...triedModels, nextModel]), waitRetries, transientRetries);
         }
         throw allUnavailableError();
+      }
+      if (isTransientApiError(e)) {
+        // 空応答・5xx・ネットワークエラーは一時的不調として、まず未使用の
+        // 別モデルで同じ分割を試す。全モデルで不調なら、最初のモデルで
+        // 1回だけ再試行し、それでも駄目なら部分結果付きで理由付き失敗。
+        const nextModel = firstAvailableModel(triedModels);
+        if (nextModel) {
+          log(`一時的な不調のため別モデルへ切り替えて再試行します: ${label}（${model} → ${nextModel}、理由: ${e.message}）`);
+          return reviewOne(chunk, label, depth, assignedModel, nextModel,
+            new Set([...triedModels, nextModel]), waitRetries, transientRetries);
+        }
+        if (transientRetries < 1) {
+          const restartModel = firstAvailableModel(null) || model;
+          log(`一時的な不調のため1回だけ再試行します: ${label}（モデル: ${restartModel}、理由: ${e.message}）`);
+          return reviewOne(chunk, label, depth, assignedModel, restartModel,
+            new Set(modelList.length ? modelList : [restartModel]), waitRetries, transientRetries + 1);
+        }
+        const err = new Error(`全モデルで一時的な不調（空応答・5xx・ネットワークエラー）が続いたため打ち切ります。時間をおいて再実行してください。詳細: ${e.message}`);
+        err.code = 'all_models_transient_error';
+        err.status = e.status;
+        throw err;
       }
       if (e && e.status === 429) {
         // 長い待機に入る前に、未使用の別モデル（別枠）で同じ分割を試す。
@@ -1024,7 +1066,7 @@ async function reviewChunks({ chunks, system, makeUserPrompt, call, sleepFn = sl
         if (nextModel) {
           log(`レート上限（429）のため別モデルへ切り替えて再試行します: ${label}（${model} → ${nextModel}）`);
           return reviewOne(chunk, label, depth, assignedModel, nextModel,
-            new Set([...triedModels, nextModel]), waitRetries);
+            new Set([...triedModels, nextModel]), waitRetries, transientRetries);
         }
         if (waitRetries < retryLimit) {
           const waitMs = Number.isFinite(e.retryAfterMs) && e.retryAfterMs > 0 ? e.retryAfterMs : 60000;
@@ -1040,7 +1082,7 @@ async function reviewChunks({ chunks, system, makeUserPrompt, call, sleepFn = sl
             ? firstAvailableModel(null) : assignedModel;
           if (modelList.length && !restartModel) throw allUnavailableError();
           return reviewOne(chunk, label, depth, assignedModel, restartModel,
-            new Set([restartModel]), waitRetries + 1);
+            new Set([restartModel]), waitRetries + 1, transientRetries);
         }
       }
       if (e && e.status === 413 && depth < 8) {
@@ -1114,7 +1156,10 @@ async function callGroq(model, system, user) {
       }),
     });
   } catch (e) {
-    throw new Error(`Groqへの接続に失敗しました。ネットワークを確認してください: ${e.message}`);
+    const err = new Error(`Groqへの接続に失敗しました。ネットワークを確認してください: ${e.message}`);
+    err.code = 'network_error';
+    err.model = model;
+    throw err;
   }
   if (!res.ok) {
     const body = await res.text();
@@ -1140,7 +1185,12 @@ async function callGroq(model, system, user) {
   }
   const data = await res.json();
   const text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-  if (!text) throw new Error('Groqから空の応答が返りました。もう一度実行してください。');
+  if (!text || !String(text).trim()) {
+    const err = new Error('Groqから空の応答が返りました。');
+    err.code = 'empty_response';
+    err.model = model;
+    throw err;
+  }
   return text;
 }
 
@@ -1170,7 +1220,12 @@ async function callOllama(model, system, user) {
   }
   const data = await res.json();
   const text = data.message && data.message.content;
-  if (!text) throw new Error('Ollamaから空の応答が返りました。もう一度実行してください。');
+  if (!text || !String(text).trim()) {
+    const err = new Error('Ollamaから空の応答が返りました。');
+    err.code = 'empty_response';
+    err.model = model;
+    throw err;
+  }
   return text;
 }
 
@@ -1335,4 +1390,4 @@ if (require.main === module) {
   main().catch((e) => fail(e.message));
 }
 
-module.exports = { classifyMaterial, maskSecrets, estimateTokens, compactSkillText, isPathInsideDirectory, loadSkills, loadSkillsWithReport, selectSkillNames, diffTags, relevantSkillNames, SKILL_TAGS, ALL_SKILL_NAMES, buildEvidence, formatEvidenceForChunk, evidenceStatus, loadTestSummary, cacheKeyFor, createReviewCache, isCacheEnabled, runGuardsDetailed, splitDiffByBudget, prepareGroqReview, halveChunk, reviewChunks, normalizeRateLimitRetries, ESSENTIAL_REVIEW_RULES, GROQ_TPM_LIMIT, GROQ_REQUEST_TOKEN_BUDGET, GROQ_PACING_TOKEN_BUDGET, MAX_RATE_LIMIT_WAIT_MS, parseGroqReviewModels, resolveReviewModels, chunkFilePaths, isSecondaryFile, classifyChunk, assignChunkModels, summarizeModelUsage, countAssignments, isModelUnavailableError, DEFAULT_GROQ_REVIEW_MODELS, GROQ_DAILY_TOKEN_LIMIT, GROQ_PRIMARY_DAILY_BUDGET };
+module.exports = { classifyMaterial, maskSecrets, estimateTokens, compactSkillText, isPathInsideDirectory, loadSkills, loadSkillsWithReport, selectSkillNames, diffTags, relevantSkillNames, SKILL_TAGS, ALL_SKILL_NAMES, buildEvidence, formatEvidenceForChunk, evidenceStatus, loadTestSummary, cacheKeyFor, createReviewCache, isCacheEnabled, runGuardsDetailed, splitDiffByBudget, prepareGroqReview, halveChunk, reviewChunks, normalizeRateLimitRetries, ESSENTIAL_REVIEW_RULES, GROQ_TPM_LIMIT, GROQ_REQUEST_TOKEN_BUDGET, GROQ_PACING_TOKEN_BUDGET, MAX_RATE_LIMIT_WAIT_MS, parseGroqReviewModels, resolveReviewModels, chunkFilePaths, isSecondaryFile, classifyChunk, assignChunkModels, summarizeModelUsage, countAssignments, isModelUnavailableError, isTransientApiError, DEFAULT_GROQ_REVIEW_MODELS, GROQ_DAILY_TOKEN_LIMIT, GROQ_PRIMARY_DAILY_BUDGET };

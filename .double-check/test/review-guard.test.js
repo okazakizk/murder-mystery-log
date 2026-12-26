@@ -7,7 +7,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { classifyMaterial, maskSecrets, estimateTokens, isPathInsideDirectory, loadSkills, loadSkillsWithReport, selectSkillNames, buildEvidence, formatEvidenceForChunk, cacheKeyFor, createReviewCache, isCacheEnabled, splitDiffByBudget, prepareGroqReview, reviewChunks, normalizeRateLimitRetries, parseGroqReviewModels, resolveReviewModels, classifyChunk, assignChunkModels, summarizeModelUsage, countAssignments, isModelUnavailableError, DEFAULT_GROQ_REVIEW_MODELS, GROQ_PRIMARY_DAILY_BUDGET, GROQ_TPM_LIMIT, GROQ_REQUEST_TOKEN_BUDGET, GROQ_PACING_TOKEN_BUDGET } = require('../review.js');
+const { classifyMaterial, maskSecrets, estimateTokens, isPathInsideDirectory, loadSkills, loadSkillsWithReport, selectSkillNames, buildEvidence, formatEvidenceForChunk, cacheKeyFor, createReviewCache, isCacheEnabled, splitDiffByBudget, prepareGroqReview, reviewChunks, normalizeRateLimitRetries, parseGroqReviewModels, resolveReviewModels, classifyChunk, assignChunkModels, summarizeModelUsage, countAssignments, isModelUnavailableError, isTransientApiError, DEFAULT_GROQ_REVIEW_MODELS, GROQ_PRIMARY_DAILY_BUDGET, GROQ_TPM_LIMIT, GROQ_REQUEST_TOKEN_BUDGET, GROQ_PACING_TOKEN_BUDGET } = require('../review.js');
 
 let failures = 0;
 function check(name, cond) {
@@ -527,6 +527,76 @@ check('429再試行上限: 不正値は既定2回へ正規化される',
     && !isModelUnavailableError(Object.assign(new Error('unauthorized'), { status: 401 }))
     && !isModelUnavailableError(Object.assign(new Error('rate limited'), { status: 429 }))
     && !isModelUnavailableError(new Error('boom')));
+  // 空応答（2026-12-26 #24再現）: 別モデルへ即切替して完走する
+  {
+    const calls = [];
+    const results = await reviewChunks({
+      chunks: ['c1', 'c2'],
+      system: 'system', makeUserPrompt: (chunk) => chunk,
+      models: ['model-a', 'model-b'],
+      assignments: [{ model: 'model-a', kind: 'secondary' }, { model: 'model-a', kind: 'secondary' }],
+      call: async (sys, user, model) => {
+        calls.push(`${model}:${user}`);
+        if (model === 'model-a' && user === 'c1') return '   ';
+        return `ok-${user}`;
+      },
+      sleepFn: async () => {}, pacingBudget: 1000000000, log: () => {},
+    });
+    check('空応答フォールバック: 別モデルへ切替して完走する',
+      JSON.stringify(calls) === JSON.stringify(['model-a:c1', 'model-b:c1', 'model-a:c2'])
+      && JSON.stringify(results) === JSON.stringify(['ok-c1', 'ok-c2']));
+  }
+  // 全モデル空応答: 1回だけ再試行してから部分結果付きで理由付き失敗
+  {
+    const calls = [];
+    let err = null;
+    try {
+      await reviewChunks({
+        chunks: ['a', 'b'],
+        system: 'system', makeUserPrompt: (chunk) => chunk,
+        models: ['model-a', 'model-b'],
+        assignments: [{ model: 'model-a', kind: 'core' }, { model: 'model-a', kind: 'core' }],
+        call: async (sys, user, model) => {
+          calls.push(`${model}:${user}`);
+          if (user === 'a') return 'ok-a';
+          const e = new Error('Groqから空の応答が返りました。');
+          e.code = 'empty_response'; throw e;
+        },
+        sleepFn: async () => {}, pacingBudget: 1000000000, log: () => {},
+      });
+    } catch (e) { err = e; }
+    check('空応答フォールバック: 全モデル空応答なら再試行1回で部分結果と理由付き失敗',
+      JSON.stringify(calls) === JSON.stringify(['model-a:a', 'model-a:b', 'model-b:b', 'model-a:b'])
+      && Boolean(err) && /全モデルで一時的な不調/.test(err.message)
+      && JSON.stringify(err.partialResults) === JSON.stringify(['ok-a'])
+      && err.completedChunks === 1 && err.totalChunks === 2);
+  }
+  // 5xx・ネットワークエラーも別モデルへ切替。401は切替対象外
+  {
+    const calls = [];
+    const results = await reviewChunks({
+      chunks: ['c1'],
+      system: 'system', makeUserPrompt: (chunk) => chunk,
+      models: ['model-a', 'model-b'],
+      assignments: [{ model: 'model-a', kind: 'core' }],
+      call: async (sys, user, model) => {
+        calls.push(model);
+        if (model === 'model-a') { const e = new Error('Groq APIエラー（503）'); e.status = 503; throw e; }
+        return 'ok';
+      },
+      sleepFn: async () => {}, pacingBudget: 1000000000, log: () => {},
+    });
+    check('一時エラー判定: 空応答・5xx・ネットワークは対象、401・400・429・413は対象外',
+      JSON.stringify(calls) === JSON.stringify(['model-a', 'model-b'])
+      && JSON.stringify(results) === JSON.stringify(['ok'])
+      && isTransientApiError(Object.assign(new Error('x'), { code: 'empty_response' }))
+      && isTransientApiError(Object.assign(new Error('x'), { code: 'network_error' }))
+      && isTransientApiError(Object.assign(new Error('x'), { status: 500 }))
+      && !isTransientApiError(Object.assign(new Error('unauthorized'), { status: 401 }))
+      && !isTransientApiError(Object.assign(new Error('bad request'), { status: 400 }))
+      && !isTransientApiError(Object.assign(new Error('rate limited'), { status: 429 }))
+      && !isTransientApiError(Object.assign(new Error('too large'), { status: 413 })));
+  }
   // TPMペーシングはモデル別: 別モデルなら分間予算を共有しない
   {
     let now2 = 0;
