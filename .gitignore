@@ -1,0 +1,3 @@
+# ダブルチェックのキャッシュ・レビュー結果はgitに入れない
+.double-check-cache/
+.double-check/reviews/
